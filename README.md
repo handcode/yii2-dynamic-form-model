@@ -1,0 +1,292 @@
+# DynamicFormModel implements a dynamicModel that is configurable with a given config struct
+
+Like in the yii2 base `DynamicModel` attributes and their values can be simply set via constructor
+
+In addition to the base `DynamicModel` class, the attributes (first constructor param) can 
+also be provided as JSON strings.
+
+So this is all valid and equal:
+```php
+$dynamicFormModelValues = ['pageId' => 5];
+$dynamicFormModel = Yii::createObject(DynamicFormModel::class, [$dynamicFormModelValues]);
+```
+
+```php
+$dynamicFormModelValues = json_decode('{"pageId": 5}', JSON_OBJECT_AS_ARRAY);
+$dynamicFormModel = Yii::createObject(DynamicFormModel::class, [$dynamicFormModelValues]);
+```
+
+```php
+$dynamicFormModelValues = '{"pageId": 5}';
+$dynamicFormModel = Yii::createObject(DynamicFormModel::class, [$dynamicFormModelValues]);
+```
+
+The additional config struct can be applied by calling `DynamicFormModel::setStruct($struct)`
+
+## config struct
+
+The struct is an array (or a json string that can be encoded to an array) with these keys:
+
+- `formName` (string): defines the Model scope via @see Model::formName()
+- `rules` (array|string): the (default)rules used for validating input values
+- `attributes` (array): define the attribute names that should be "public properties" of the model.
+  if empty or not set, the keys from `DynamicFormModel::getAttributes()` is used
+- the `attributes` can be:
+  - string that simply define the attribute name
+  - array where the key is the attribute name and the value is an array of configOptions for the attribute
+- attribute options can be:
+  - `label`: the label returned for this attribute, @see Model::getAttributeLabel()
+  - `hint`: the hint returned for this attribute, @see Model::getAttributeHint()
+  - `rules`: beside the defaultRules (see above) every attribute can define its own rules as subarray
+     inside the attributes
+  - `input`: the config for the form input that will be rendered for the 
+     attribute when `DynamicFormModel::formFields()` is called
+For the defined keys within the struct array explained above
+it is recommended to use the provided class constants.
+
+see: [DynamicFormModel](./src/DynamicFormModel.php)
+
+## formFields for the model
+
+Beside the definition of attributes and rules, the model provide a Method to get
+the ActiveFormFields for this model which can be displayed within an ActiveForm
+
+This method will return form-fields for the given ActiveForm according to the dynamically assigned model attributes 
+and their input configs.
+
+`self::formFields($form)`
+
+## getting the values
+
+To be able to persist the state of this model it implements the `JsonSerializable` interface
+and therefor can be stored as json simply be using `json_encode()` of with the wrapper method:
+
+`self::toJson()`
+
+### rules config:
+
+
+Rules Config can be done
+- on the top level of the struct, which will than be the default for all attributes which does not
+  provide own rules config.
+- as subarray of an attribute config in the struct
+
+#### Format:
+- The given rules can be an array of rule arrays or a string which is simply
+  treated as the validator name if no options are required for the rule validator
+- The resulting array should be an array of valid validation rules WITHOUT the
+  first param (the attribute name)
+- The attribute name will be appended dynamically while initializing the attribute
+  rules from the given struct
+
+#### Examples:
+
+expected rule for e.g. attribute `name` should be:
+```php
+$rules[] = [['name'], 'string', 'max' => 255]
+```
+
+the rules struct should be defined like:
+```php
+['rules' => [
+     ['string', 'max' => 255]
+   ]
+]
+```
+
+you can define multiple rules
+
+expected rules for attribute `name` should be:
+```php
+$rules[] = [['name'], 'trim'];
+$rules[] = [['name'], 'string', 'max' => 255];
+```
+
+the rules struct should be defined like:
+
+```php
+['rules' => [
+   'trim',
+   ['string', 'max' => 255]
+]
+```
+
+if no "fancy" options are required, a rule can be defined as simple string:
+
+```php
+['rules' => [
+   'integer',
+]
+```
+
+you can add filter rules with callbacks.
+
+```php
+['rules' => [
+    'integer',
+    ['exist', 'skipOnError' => true, 'targetClass' => Page::class, 'targetAttribute' => ['pageId' => 'id']]
+]
+```
+or
+```php
+['rules' => [
+      'trim',
+      ['string', 'skipOnEmpty' => false, 'max' => 30],
+      ['filter', 'filter' => 'strtolower', 'skipOnEmpty' => true],
+      ['filter', 'filter' => [Inflector::class, 'slug'], 'skipOnEmpty' => true],
+    ]
+]
+```
+
+**Hint**
+closures in filter rules will only work, if the struct is plain PHP and NOT defined/safed as Json,
+as we can not serialize closures!
+
+### input config
+
+Input Config can be done 
+- on the top level of the struct, which will than be the default for all attributes which does not 
+  provide their own input config.
+- as subarray of an attribute config in the struct
+
+The struct of the input config looks like:
+
+```php
+['input' = [
+    'inputCallback' => null,
+    'widget' => null,
+    'type' => null,
+    'options' => [],
+    'items' => null,
+    'itemsCallback' => null,
+    ]
+]
+```
+
+### full struct examples
+
+```php
+# init the model with values from e.g. json string stored in the DB
+$dynamicFormModelValues = !empty($this->params) ? \yii\helpers\Json::decode($this->params) : [];
+$dynamicFormModel       = Yii::createObject(DynamicFormModel::class, [$dynamicFormModelValues]);
+
+# define the struct for the model, its attributes, rules and input types.
+$dynamicFromConfig =
+    [
+        DynamicFormModel::KEY_NAME => 'dynamicPageParamsModel',
+        DynamicFormModel::KEY_ATTRIBUTES => [
+            'pageId' => [
+                DynamicFormModel::KEY_RULES => [
+                    'integer'
+                ],
+                DynamicFormModel::KEY_INPUT => [
+                    DynamicFormModel::KEY_INPUT_TYPE => 'dropDownList',
+                    // define callback which should provide the items array for the dropDownList
+                    // ! be aware, that only callback config like this, which is serializable as
+                    // ! json can be used IF the config should be read/stored as (json)string, e.g. in a DB
+                    DynamicFormModel::KEY_INPUT_LIST_ITEMS_CALLBACK => [
+                        Page::class,
+                        'getOpts'
+                    ],
+                ],
+            ],
+            'password' => [
+                // simply define input type = password
+                DynamicFormModel::KEY_INPUT => 'password'
+            ],
+            'title' => [
+                DynamicFormModel::KEY_LABEL => 'Title param',
+                DynamicFormModel::KEY_HINT => 'String that will be used as value for the title attribute of the model'
+            ],
+            'intMask' => [
+                DynamicFormModel::KEY_HINT => 'test for yii2 MaskedInput widget',
+                DynamicFormModel::KEY_INPUT => [
+                    // define the inputWidgetClass and it's options that should be initialized
+                    // when the form filed for this attribute is rendered.
+                    DynamicFormModel::KEY_INPUT_WIDGET => MaskedInput::class,
+                    DynamicFormModel::KEY_INPUT_OPTIONS => [
+                        'mask' => '99-99',
+                    ],
+                ],
+            ],
+            'status' => [
+                DynamicFormModel::KEY_INPUT => [
+                    // define callback which should provide the formInput for this attribute
+                    // ! be aware, that callback config like this, which is NOT serializable as
+                    // ! json can NOT be used IF the config should be read/stored as (json)string
+                    // ! e.g. in a DB
+                    DynamicFormModel::KEY_INPUT_CALLBACK => function($form, $model, $attribute, $options) {
+                        $items = [0 => YII::t('app', 'inactive'), 1 => YII::t('app', 'active')];
+                        $model->$attribute ?: $model->$attribute = 0;
+                        return $form->field($model, $attribute)->radioList($items, $options);
+                    },
+                ]
+            ]
+        ],
+        DynamicFormModel::KEY_INPUT => ['text'],
+        DynamicFormModel::KEY_RULES => [
+            'trim',
+            ['string', 'skipOnEmpty' => false, 'max' => 20]
+        ]
+    ];
+$dynamicFormModel->setStruct($dynamicFromConfig);
+?>
+<!-- ... anywhere inside an ActiveForm block -->
+<div class="card">
+    <div class="card-header">
+        <label><?= \yii\helpers\Inflector::titleize('params') ?></label>
+    </div>
+    <div class="card-body">
+        <?= $dynamicFormModel->formFields($form) ?>
+    </div>
+</div>
+<!-- ... anywhere inside an ActiveForm block -->
+```
+
+The generated HTML FormFields will look like:
+
+
+```html
+
+<div class="form-group field-dynamicpageparamsmodel-pageid has-success">
+  <label class="control-label" for="dynamicpageparamsmodel-pageid">Page Id</label>
+  <select id="dynamicpageparamsmodel-pageid" class="form-control" name="dynamicPageParamsModel[pageId]"
+          aria-invalid="false">
+    <option value="1">Home</option>
+    <option value="2" selected="">Page2</option>
+    <option value="3">Page3</option>
+    <option value="5">Privacy</option>
+  </select>
+
+  <div class="help-block"></div>
+</div>
+<div class="form-group field-dynamicpageparamsmodel-password has-success">
+  <label class="control-label" for="dynamicpageparamsmodel-password">Your password</label>
+  <input type="password" id="dynamicpageparamsmodel-password" class="form-control"
+         name="dynamicPageParamsModel[password]" aria-invalid="false">
+
+  <div class="help-block"></div>
+</div>
+<div class="form-group field-dynamicpageparamsmodel-title">
+  <label class="control-label" for="dynamicpageparamsmodel-title">URL label</label>
+  <input type="text" id="dynamicpageparamsmodel-title" class="form-control" name="dynamicPageParamsModel[title]"
+         value="page title">
+  <div class="hint-block">String that will be used as SEO part of the url</div>
+  <div class="help-block"></div>
+</div>
+<div class="form-group field-dynamicpageparamsmodel-intmask">
+  <label class="control-label" for="dynamicpageparamsmodel-intmask">Int Mask</label>
+  <input type="text" id="dynamicpageparamsmodel-intmask" class="form-control" name="dynamicPageParamsModel[intMask]"
+         data-plugin-inputmask="inputmask_24adc0a5" inputmode="text">
+  <div class="hint-block">test for yii2 MaskedInput widget here</div>
+  <div class="help-block"></div>
+</div>
+<div class="form-group field-dynamicpageparamsmodel-status has-success">
+  <label class="control-label">Status</label>
+  <input type="hidden" name="dynamicPageParamsModel[status]" value="">
+  <div id="dynamicpageparamsmodel-status" role="radiogroup" aria-invalid="false">
+    <label><input type="radio" name="dynamicPageParamsModel[status]" value="0">inactive</label>
+    <label><input type="radio" name="dynamicPageParamsModel[status]" value="1" checked=""> active</label></div>
+  <div class="help-block"></div>
+</div>  
+```

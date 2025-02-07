@@ -1,0 +1,23 @@
+{
+    "name": "handcode/yii2-dynamic-form-model",
+    "description": "DynamicFormModel that is configurable with a given config struct",
+    "type": "yii2-extension",
+    "keywords": ["yii2","extension"],
+    "license": "BSD-3-Clause",
+    "authors": [
+        {
+            "name": "Jens Giessmann",
+            "email": "jg@handcode.de"
+        }
+    ],
+    "require": {
+        "php": "^8.0",
+        "ext-json/ext-json": "*",
+        "yiisoft/yii2": "~2.0.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "handcode\\dynamicFormModel\\": "src/"
+        }
+    }
+}

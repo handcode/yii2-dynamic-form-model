@@ -1,0 +1,661 @@
+<?php
+/**
+ * @author: Jens Giessmann <jg@handcode.de>
+ * @copyright: 2025, Jens Giessmann
+ */
+
+namespace handcode\dynamicFormModel;
+
+use JsonSerializable;
+use svelta\cck\cruds\models\Page;
+use Yii;
+use yii\base\DynamicModel;
+use yii\base\Model;
+use yii\helpers\ArrayHelper;
+use yii\helpers\Json;
+use yii\widgets\ActiveForm;
+
+/**
+ * DynamicFormModel implements an enhanced dynamicModel
+ * - that is configurable with a given config struct
+ * - that accepts attributes as json string as first param for _construct()
+ * - implements the JsonSerializable interface and therefor can be easily "used" as json
+ * - have a "funny" config struct that can be used to build very simple,
+ *   but also very complex and flexible dynamicModels, with properties liek hints, labels,...
+ *   but also validation rules, inputFiled config and some more.
+ *
+ * for more infos and examples, see ../README.md
+ *
+ * @property null|string|array $struct
+ * @property-read array $defaultRules
+ * @property-read array|mixed|string[] $defaultInput
+ */
+
+class DynamicFormModel extends DynamicModel implements JsonSerializable
+{
+    /**
+     * key for the formName of the model
+     * - can be used at top level of the struct
+     */
+    const KEY_NAME = "formName";
+
+    /**
+     * key of the struct array where the attributes are defined
+     * - can be used at top level of the struct
+     */
+    const KEY_ATTRIBUTES = "attributes";
+    /**
+     * key of the rules defined in the struct.
+     * - can be used at top level of the struct to define default rules
+     * - or as key in the subarray within on attribute definition.
+     */
+    const KEY_RULES = "rules";
+    /**
+     * key for the (init) value within one attribute definition
+     */
+    const KEY_VALUE = "value";
+    /**
+     * key for the attributeLabel within one attribute definition
+     * - will be used in activeFormFields
+     */
+    const KEY_LABEL = 'label';
+    /**
+     * key for the attributeHint within one attribute definition
+     * - will be used in activeFormFields
+     */
+    const KEY_HINT = 'hint';
+    /**
+     * field input type definition for the generated form
+     * - can be used at top level of the struct to define default input type
+     * - or as key in the subarray within on attribute definition
+     */
+    const KEY_INPUT = 'input';
+    /**
+     * inputCallback definition for the generated form input
+     * will be called with inputCallback(ActiveForm $form, Model $model, string $attribute, array $options) and should return the
+     * ActiveForm Input.
+     * - if defined, type, widget, etc. will be ignored and "the rest of the input config will be
+     *   used as callback $options param
+     * - can be used at top level of the struct to define default input type
+     * - or as key in the subarray within on attribute definition
+     */
+    const KEY_INPUT_CALLBACK = 'inputCallback';
+    /**
+     * can be used inside a self::KEY_INPUT config array to define a widgetClass name that
+     * should be used as inputWidget
+     * - if set, self::KEY_INPUT_TYPE will be ignored
+     */
+    const KEY_INPUT_WIDGET = 'widget';
+    /**
+     * can be used inside a self::KEY_INPUT config array to define type for the ActiveField that
+     * should be used
+     * - if self::KEY_INPUT_WIDGET is defined, it will be ignored
+     */
+    const KEY_INPUT_TYPE = 'type';
+    /**
+     * can be used inside a self::KEY_INPUT config array to define an options array that
+     * should be used when initializing the input as widget or ActiveField
+     */
+    const KEY_INPUT_OPTIONS = 'options';
+    /**
+     * can be used inside a self::KEY_INPUT config array to define the items array that
+     * should be used as items param when initializing a list input like dropDownList, checkBoxList,...
+     * as the items array will be used as items param before options, it should only be declared IF a
+     * list input defined as type!
+     */
+    const KEY_INPUT_LIST_ITEMS = 'items';
+    /**
+     * can be used inside a self::KEY_INPUT config array to define a callback which will be called
+     * to get the items array that should be used as items param when initializing a list input
+     * like dropDownList, checkBoxList,...
+     * as the items array will be used as items param before options, it should only be declared IF a
+     * list input defined as type!
+     */
+    const KEY_INPUT_LIST_ITEMS_CALLBACK = 'itemsCallback';
+    /**
+     * id is a counter to store the number of instances of this class
+     * if no fromName is given via config struct,
+     * this counter will be appended to the parent::formName()
+     * to be able to init multiple instances in one form/request
+     * like id counter in widgets
+     *
+     * @var int
+     */
+    static protected $id = 0;
+
+    /**
+     * @var array|string|null
+     */
+    protected $_struct;
+
+    /**
+     * internal vars which are set while initialising the model from
+     * given struct
+     *
+     * @var array
+     */
+    protected $_structAttributeNames = [];
+    protected $_defaultRules = [];
+    protected $_formName;
+    protected $_attributeHints = [];
+    protected $_attributeInputs = [];
+    protected $_defaultInput = [];
+
+    /**
+     * overload the constructor of the base class so attributes can be provided as
+     * json string in addition to array as in paretn
+     *
+     * @inheritDoc
+     * @param array|string $attributes
+     * @param $config
+     */
+    public function __construct(array|string $attributes = [], $config = [])
+    {
+        if (static::jsonValidate($attributes) ) {
+            $attributes = \yii\helpers\Json::decode($attributes) ?: [];
+        }
+        parent::__construct($attributes, $config);
+    }
+
+    /**
+     * just increment static counter used for dynamic formName default
+     *
+     * @inheritDoc
+     * @return void
+     */
+    public function init()
+    {
+        parent::init();
+        self::$id++;
+
+    }
+
+    /**
+     * if DynamicFormModel::KEY_NAME is defined in the struct this given value is returned,
+     * otherwise the value from parent::formName()
+     *
+     * @return string
+     * @throws \yii\base\InvalidConfigException
+     */
+    public function formName()
+    {
+        if (!empty($this->_formName)) {
+            return $this->_formName;
+        }
+        $this->_formName = parent::formName() . self::$id;
+        return $this->_formName;
+    }
+
+    /**
+     * @param array|string $struct
+     *
+     * @return bool
+     */
+    public function setStruct(array|string $struct)
+    {
+        if (is_array($struct)) {
+            $this->_struct = $struct;
+        }
+        if (is_string($struct)) {
+            try {
+                $encodedStruct = Json::decode($struct);
+                if ($encodedStruct) {
+                    $this->_struct = $encodedStruct;
+                }
+            } catch(\Exception) {
+                 \Yii::error('invalid json provided as struct', __METHOD__);
+                return false;
+            }
+        }
+        return $this->initFromStruct();
+    }
+
+    /**
+     * return the defined struct for this model
+     *
+     * @return array|string|null
+     */
+    public function getStruct()
+    {
+        return $this->_struct;
+    }
+
+    /**
+     * init the model according to the given struct
+     *
+     * @return false|void
+     */
+    protected function initFromStruct()
+    {
+        if (!is_array($this->struct)) {
+            return false;
+        }
+        if (isset($this->struct[self::KEY_NAME])) {
+            $this->_formName = $this->struct[self::KEY_NAME];
+        }
+        if (isset($this->struct[self::KEY_RULES])) {
+            $this->initDefaultRules($this->struct[self::KEY_RULES]);
+        }
+        if (isset($this->struct[self::KEY_INPUT])) {
+            $this->initDefaultInput($this->struct[self::KEY_INPUT]);
+        }
+        if (isset($this->struct[self::KEY_ATTRIBUTES])) {
+            $this->initAttributesFromStruct($this->struct[self::KEY_ATTRIBUTES]);
+        }
+    }
+
+    /**
+     * init the dynamicModel attributes and validation rules
+     *
+     * @uses self::ensureAttribute()
+     */
+    protected function initAttributesFromStruct(array $attributes)
+    {
+        foreach ($attributes as $name => $options) {
+            if (is_int($name) && is_string($options)) {
+                $this->ensureAttribute($options);
+                $this->ensureAttributeRules($options);
+            }
+            if (is_string($name) && is_array($options)) {
+                if (isset($options[self::KEY_VALUE])) {
+                    $this->ensureAttribute($name, $options[self::KEY_VALUE]);
+                } else {
+                    $this->ensureAttribute($name);
+                }
+                if (isset($options[self::KEY_RULES])) {
+                    $this->ensureAttributeRules($name, $options[self::KEY_RULES]);
+                } else {
+                    $this->ensureAttributeRules($name);
+                }
+                if (isset($options[self::KEY_INPUT])) {
+                    $this->ensureAttributeInput($name, $options[self::KEY_INPUT]);
+                } else {
+                    $this->ensureAttributeInput($name);
+                }
+                if (isset($options[self::KEY_LABEL])) {
+                    $this->setAttributeLabel($name, $options[self::KEY_LABEL]);
+                }
+                if (isset($options[self::KEY_HINT])) {
+                    $this->setAttributeHint($name, $options[self::KEY_HINT]);
+                }
+            }
+        }
+    }
+
+    protected function initDefaultInput(array|string $input)
+    {
+        if (is_array($input)) {
+            $this->_defaultInput = $input;
+        }
+        if (is_string($input)) {
+            $this->_defaultInput = [$input];
+        }
+    }
+
+    /**
+     * set the default Rules for this model that are used for all attributes which have no own rule
+     * defined in self::struct
+     *
+     * - The given rules must be an array of rules or a string which can be decoded as Json
+     * - The resulting array should be an array of valid validation rules WITHOUT the first param (the attribute name)
+     * - The attribute name will be appended dynamically in the rule while initializing the attributes from struct
+     *
+     * @param array|string $rules
+     *
+     * @return void
+     */
+    protected function initDefaultRules(array|string $rules)
+    {
+        if (is_array($rules)) {
+            $this->_defaultRules = $rules;
+        }
+        if (is_string($rules)) {
+            $this->_defaultRules = [$rules];
+        }
+    }
+
+    public function getDefaultInput()
+    {
+        $fallback = [
+            'type' => 'text',
+        ];
+        return $this->_defaultInput ?: $fallback;
+    }
+
+    /**
+     * get the defaultRule for each attribute that has no rule defined in struct
+     *
+     * @return array
+     */
+    public function getDefaultRules()
+    {
+        $fallback = [
+            'trim',
+            ['string', 'skipOnEmpty' => true]
+        ];
+        return $this->_defaultRules ?: $fallback;
+    }
+
+    /**
+     * init the rules for given attribute from the rules values of the attribute struct itself,
+     * or as fallback from getDefaultRules()
+     *
+     * TODO: check and fix so that multiple calls results in "clean" rule set (no duplicates)
+     *
+     * @param string $name
+     * @param string|array|null $rules
+     *
+     * @return void
+     */
+    protected function ensureAttributeRules(string $name, mixed $rules = null)
+    {
+
+        $rules = $rules ?: $this->getDefaultRules();
+        // simply use rule as validator name, e.g. 'trim'
+        if (is_string($rules)) {
+            $this->addRule($name, $rules);
+        }
+        // if we get an array of rules, process them
+        if (is_array($rules)) {
+            foreach ($rules as $rule) {
+                // if this rule is just as string, use it as validator name
+                if (is_string($rule)) {
+                    $this->addRule($name, $rule);
+                }
+                // if rule is an array, get the first element as validator name and use "the rest"
+                // as validator options
+                if (is_array($rule)) {
+                    // get the first element from rule array as validator name
+                    // the rest of rule array will be used as validator options
+                    $validator = array_shift($rule);
+                    if (!empty($validator)) {
+                        $this->addRule($name, $validator, $rule ?: []);
+                    }
+                }
+            }
+        }
+        #Yii::debug($this->getValidators());
+    }
+
+    /**
+     * init the input config for given attribute from the input values of the attribute struct itself,
+     * * or as fallback from getDefaultInput()
+     *
+     * @param string $name
+     * @param string|array|null $input
+     *
+     * @return void
+     */
+    protected function ensureAttributeInput(string $name, mixed $input = null)
+    {
+
+        $inputConfig = [
+            self::KEY_INPUT_CALLBACK => null,
+            self::KEY_INPUT_WIDGET => null,
+            self::KEY_INPUT_TYPE => null,
+            self::KEY_INPUT_OPTIONS => [],
+            self::KEY_INPUT_LIST_ITEMS => null,
+            self::KEY_INPUT_LIST_ITEMS_CALLBACK => null,
+        ];
+        $input = $input ?: $this->getDefaultInput();
+        // if we get only one string as input config, just use it as input type.
+        if (is_string($input)) {
+            $inputConfig[self::KEY_INPUT_TYPE] = $input;
+            $this->_attributeInputs[$name] = $inputConfig;
+            return;
+        }
+        // if we got an array as input config we must check what should be done...
+        if (is_array($input)) {
+            // first, check if got subConfigs with known keys, if yes, assign them to the $inputConfig and
+            // remove them from given config.
+
+
+            // -> options as array?
+            if (array_key_exists(self::KEY_INPUT_OPTIONS, $input)
+                && is_array($input[self::KEY_INPUT_OPTIONS])) {
+
+                $this->assignToAndUnsetFrom(self::KEY_INPUT_OPTIONS, $input, $inputConfig);
+
+            }
+            // -> callback for the input?
+            if (array_key_exists(self::KEY_INPUT_CALLBACK, $input)
+                && !empty($input[self::KEY_INPUT_CALLBACK])
+                && is_callable($input[self::KEY_INPUT_CALLBACK])
+            ) {
+                $this->assignToAndUnsetFrom(self::KEY_INPUT_CALLBACK, $input, $inputConfig);
+
+            }
+            // -> widget class name as string?
+            if (array_key_exists(self::KEY_INPUT_WIDGET, $input)
+                && is_string($input[self::KEY_INPUT_WIDGET])) {
+
+                $this->assignToAndUnsetFrom(self::KEY_INPUT_WIDGET, $input, $inputConfig);
+            }
+            // -> no widget but type as string?
+            if (empty($inputConfig[self::KEY_INPUT_WIDGET])
+                && array_key_exists(self::KEY_INPUT_TYPE, $input)
+                && is_string($input[self::KEY_INPUT_TYPE])) {
+
+                $this->assignToAndUnsetFrom(self::KEY_INPUT_TYPE, $input, $inputConfig);
+
+            }
+            // -> list itemsCallback as callable? if yes, assign and init items from callable
+            if (array_key_exists(self::KEY_INPUT_LIST_ITEMS_CALLBACK, $input)
+                && !empty($input[self::KEY_INPUT_LIST_ITEMS_CALLBACK])
+                && is_callable($input[self::KEY_INPUT_LIST_ITEMS_CALLBACK])) {
+
+                $this->assignToAndUnsetFrom(self::KEY_INPUT_LIST_ITEMS_CALLBACK, $input, $inputConfig);
+                $inputConfig[self::KEY_INPUT_LIST_ITEMS] = call_user_func($inputConfig[self::KEY_INPUT_LIST_ITEMS_CALLBACK]);
+
+            }
+            // -> no list item callback but list items as array?
+            if (empty($inputConfig[self::KEY_INPUT_LIST_ITEMS_CALLBACK])
+                && array_key_exists(self::KEY_INPUT_LIST_ITEMS, $input)
+                && is_array($input[self::KEY_INPUT_LIST_ITEMS])) {
+
+                $this->assignToAndUnsetFrom(self::KEY_INPUT_LIST_ITEMS, $input, $inputConfig);
+
+            }
+            // -> if still no callback, type or widget defined for this input, but we still have an "array"
+            // we use "the first array item as type", like yii do with className config in various places.
+            if (empty($inputConfig[self::KEY_INPUT_CALLBACK])
+                && empty($inputConfig[self::KEY_INPUT_WIDGET])
+                && empty($inputConfig[self::KEY_INPUT_TYPE])
+                && is_array($input)) {
+
+                    $inputConfig[self::KEY_INPUT_TYPE] = array_shift($input);
+            }
+            // -> if still no options for the input are defined, but we still have an "array"
+            // we use this array as options.
+            if (empty($inputConfig[self::KEY_INPUT_OPTIONS]) && is_array($input)) {
+                $inputConfig[self::KEY_INPUT_OPTIONS] = $input;
+            }
+
+        }
+        // Yii::debug($inputConfig);
+        $this->_attributeInputs[$name] = $inputConfig;
+    }
+
+    /**
+     * @param string $key
+     * @param array $from
+     * @param array $to
+     *
+     * @return void
+     */
+    private function assignToAndUnsetFrom(string $key, array &$from, array &$to)
+    {
+        $to[$key] = $from[$key];
+        unset($from[$key]);
+    }
+
+    /**
+     * ensure that the given $name exists as attributes within this dynamicModel
+     * - if the attribute already exist, nothing is done
+     * - else, the attribute will be defined with given value
+     * - in all cases self::ensureStructAttribute is called
+     *
+     * @param string $name
+     * @param null $value
+     *
+     * @return void
+     */
+    protected function ensureAttribute(string $name, $value = null)
+    {
+        if (!$this->hasAttribute($name)) {
+            $this->defineAttribute($name, $value);
+        }
+        $this->ensureStructAttribute($name);
+    }
+
+    /**
+     * ensure the given attribute name is defined in _structAttributeNames which
+     * defines which values will be used in self::_toString and self::toJson()
+     *
+     * @param string $name
+     *
+     * @return void
+     */
+    protected function ensureStructAttribute(string $name) {
+        if (!in_array($name, $this->_structAttributeNames)) {
+            $this->_structAttributeNames[] = $name;
+        }
+    }
+
+
+    /**
+     * return hints array merged from parent::attributeHints() and hint
+     * defined in dynamicModel struct
+     * Hint values can/will be set with self::setAttributeHint()
+     *
+     * @return array
+     */
+    public function attributeHints()
+    {
+        return array_merge(parent::attributeHints(), $this->_attributeHints);
+    }
+
+    /**
+     * set hint for given attribute name
+     *
+     * @param string $name
+     * @param string $hint
+     *
+     * @return void
+     */
+    public function setAttributeHint(string $name, string $hint)
+    {
+        $this->_attributeHints[$name] = $hint;
+    }
+
+    /**
+     * return the ActiveForm fields for the attributes defined
+     * in the struct of this model
+     *
+     * @param ActiveForm $form
+     *
+     * @return string
+     * @throws \Exception
+     */
+    public function formFields(ActiveForm $form)
+    {
+        $inputs = [];
+        // fallback: use al attributes of the dynamicModel
+        $attributes = $this->getAttributes();
+        // if attributes are set via self::setStruct() only the defined attributes are used
+        if (!empty($this->_structAttributeNames) && !empty($this->getAttributes())) {
+            $attributes = $this->getAttributes($this->_structAttributeNames);
+        }
+        foreach ($attributes as $attribute => $value) {
+            if (is_string($attribute)) {
+                if (!empty($this->_attributeInputs[$attribute])) {
+                    $inputConfig = $this->_attributeInputs[$attribute];
+
+                    // callback which provide the form input?
+                    if (!empty($inputConfig[self::KEY_INPUT_CALLBACK])) {
+                        $inputs[] = call_user_func($inputConfig[self::KEY_INPUT_CALLBACK], $form, $this, $attribute, $inputConfig[self::KEY_INPUT_OPTIONS]);
+                        continue;
+                    }
+                    // should an inputWidget initialized?
+                    if (!empty($inputConfig[self::KEY_INPUT_WIDGET])) {
+                        $inputs[] = $form->field($this, $attribute)->widget($inputConfig[self::KEY_INPUT_WIDGET], $inputConfig[self::KEY_INPUT_OPTIONS]);
+                        continue;
+                    }
+
+                    if (!empty($inputConfig[self::KEY_INPUT_LIST_ITEMS]) && is_string($inputConfig[self::KEY_INPUT_TYPE])) {
+                        $inputName = $inputConfig[self::KEY_INPUT_TYPE];
+                        $inputs[] = $form->field($this, $attribute)->{$inputName}($inputConfig[self::KEY_INPUT_LIST_ITEMS], $inputConfig[self::KEY_INPUT_OPTIONS]);
+                        continue;
+                    }
+                    // in all other cases we initialize a "normal" ActiveField input
+                    $inputs[] = $form->field($this, $attribute)->input($inputConfig[self::KEY_INPUT_TYPE], $inputConfig[self::KEY_INPUT_OPTIONS]);
+
+                } else {
+                    $inputs[] = $form->field($this, $attribute)->input('text');
+                }
+            }
+        }
+        return implode(PHP_EOL, $inputs);
+    }
+
+    /**
+     * get object attributes as json from Serializer
+     *
+     * @return string
+     * @throws \JsonException
+     */
+    public function toJson()
+    {
+        return json_encode($this, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @throws \JsonException
+     */
+    public function __toString()
+    {
+        return $this->toJson() ?: '';
+    }
+
+    /**
+     *
+     * get the attributes defined in struct as array for jsonSerializer like e.g. json_encode
+     *
+     * implementation of the JsonSerializable interface
+     * @inheritDoc
+     */
+    public function jsonSerialize(): mixed
+    {
+        $attributes = [];
+        if (!empty($this->_structAttributeNames) && !empty($this->getAttributes())) {
+            $attributes = $this->getAttributes($this->_structAttributeNames);
+        }
+        ksort($attributes);
+        return $attributes ?: [];
+    }
+
+    /**
+     * @param $json
+     * @param $depth
+     * @param $flags
+     *
+     * @return bool
+     */
+    protected static function jsonValidate($json, $depth = 512, $flags = 0) {
+
+        if (!is_string($json)) {
+            return false;
+        }
+        // only available since php >= 8.3
+        if (function_exists('json_validate')) {
+            return json_validate($json);
+        }
+        // ... else fallback for php < 8.3
+        try {
+            json_decode($json, false, $depth, $flags | JSON_THROW_ON_ERROR);
+            return true;
+        } catch (\JsonException $e) {
+            return false;
+        }
+    }
+}
