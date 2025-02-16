@@ -568,34 +568,73 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable
         }
         foreach ($attributes as $attribute => $value) {
             if (is_string($attribute)) {
-                if (!empty($this->_attributeInputs[$attribute])) {
-                    $inputConfig = $this->_attributeInputs[$attribute];
-
-                    // callback which provide the form input?
-                    if (!empty($inputConfig[self::KEY_INPUT_CALLBACK])) {
-                        $inputs[] = call_user_func($inputConfig[self::KEY_INPUT_CALLBACK], $form, $this, $attribute, $inputConfig[self::KEY_INPUT_OPTIONS]);
-                        continue;
-                    }
-                    // should an inputWidget initialized?
-                    if (!empty($inputConfig[self::KEY_INPUT_WIDGET])) {
-                        $inputs[] = $form->field($this, $attribute)->widget($inputConfig[self::KEY_INPUT_WIDGET], $inputConfig[self::KEY_INPUT_OPTIONS]);
-                        continue;
-                    }
-
-                    if (!empty($inputConfig[self::KEY_INPUT_LIST_ITEMS]) && is_string($inputConfig[self::KEY_INPUT_TYPE])) {
-                        $inputName = $inputConfig[self::KEY_INPUT_TYPE];
-                        $inputs[] = $form->field($this, $attribute)->{$inputName}($inputConfig[self::KEY_INPUT_LIST_ITEMS], $inputConfig[self::KEY_INPUT_OPTIONS]);
-                        continue;
-                    }
-                    // in all other cases we initialize a "normal" ActiveField input
-                    $inputs[] = $form->field($this, $attribute)->input($inputConfig[self::KEY_INPUT_TYPE], $inputConfig[self::KEY_INPUT_OPTIONS]);
-
-                } else {
-                    $inputs[] = $form->field($this, $attribute)->input('text');
-                }
+                $inputs[] = $this->getActiveFieldForAttribute($form, $attribute);
             }
         }
         return implode(PHP_EOL, $inputs);
+    }
+
+    /**
+     * @param ActiveForm $form
+     * @param string $attribute
+     *
+     * @return \yii\widgets\ActiveField
+     * @throws \Exception
+     */
+    protected function getActiveFieldForAttribute(ActiveForm $form, string $attribute)
+    {
+
+        // get the ActiveField instance for this attribute in this form
+        $activeField = $form->field($this, $attribute);
+
+        // do we have input config for this attribute?
+        if (!empty($this->_attributeInputs[$attribute])) {
+            $inputConfig = $this->_attributeInputs[$attribute];
+
+            // callback which provide the whole form input?
+            if (!empty($inputConfig[self::KEY_INPUT_CALLBACK])) {
+                return call_user_func(
+                    $inputConfig[self::KEY_INPUT_CALLBACK],
+                    $form,
+                    $this,
+                    $attribute,
+                    $inputConfig[self::KEY_INPUT_OPTIONS]
+                );
+            }
+
+            // should an inputWidget initialized?
+            if (!empty($inputConfig[self::KEY_INPUT_WIDGET])) {
+                return $activeField->widget(
+                    $inputConfig[self::KEY_INPUT_WIDGET],
+                    $inputConfig[self::KEY_INPUT_OPTIONS]
+                );
+            }
+
+            // check if we have a valid ActiveField methodName as type, if yes we will call this method
+            if (is_string($inputConfig[self::KEY_INPUT_TYPE]) && $activeField->hasMethod(
+                    $inputConfig[self::KEY_INPUT_TYPE]
+                )) {
+                $inputMethodName = $inputConfig[self::KEY_INPUT_TYPE];
+                // if we get items, it "seems" that we should set items as first param as for dropDownList(), checkboxList(),....
+                if (!empty($inputConfig[self::KEY_INPUT_LIST_ITEMS])) {
+                    return $activeField->{$inputMethodName}(
+                        $inputConfig[self::KEY_INPUT_LIST_ITEMS],
+                        $inputConfig[self::KEY_INPUT_OPTIONS]
+                    );
+                } else {
+                    // without items, just call the method with given options
+                    return $activeField->{$inputMethodName}($inputConfig[self::KEY_INPUT_OPTIONS]);
+                }
+            }
+            // otherwise, initialize a "normal" ActiveField input with the given type as option.
+            return $activeField->input(
+                $inputConfig[self::KEY_INPUT_TYPE],
+                $inputConfig[self::KEY_INPUT_OPTIONS]
+            );
+        }
+
+        // still here? then this is the very last fallback for undefined attribute inputs...
+        return $activeField->input('text');
     }
 
     /**
