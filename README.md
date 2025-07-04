@@ -1,4 +1,4 @@
-# DynamicFormModel implements a dynamicModel that is configurable with a given config struct
+# DynamicFormModel implements a dynamicModel that is highly configurable with a given config struct and provide a method to get the activeForm fileds for the given struct.
 
 Like in the yii2 base `DynamicModel` attributes and their values can be simply set via constructor
 

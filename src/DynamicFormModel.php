@@ -112,6 +112,14 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable
      * list input defined as type!
      */
     const KEY_INPUT_LIST_ITEMS_CALLBACK = 'itemsCallback';
+
+    /**
+     * if true, and struct->attributes is empty, the properties which are set via model constructor are used
+     *
+     * @var bool
+     */
+    public $useConstructorAttributes = false;
+
     /**
      * id is a counter to store the number of instances of this class
      * if no fromName is given via config struct,
@@ -187,6 +195,19 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable
     }
 
     /**
+     * we need a way to explicitly set the formName to control it independently of the struct
+     * (e.g. if one create multiple models from the same struct)
+     *
+     * @param $name
+     *
+     * @return void
+     */
+    public function setFormName($name)
+    {
+        $this->_formName = $name;
+    }
+
+    /**
      * @param array|string $struct
      *
      * @return bool
@@ -240,7 +261,12 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable
             $this->initDefaultInput($this->struct[self::KEY_INPUT]);
         }
         if (isset($this->struct[self::KEY_ATTRIBUTES])) {
-            $this->initAttributesFromStruct($this->struct[self::KEY_ATTRIBUTES]);
+            $this->initAttributes($this->struct[self::KEY_ATTRIBUTES]);
+        } else {
+            // should constructor attributes used as fallback?
+            if ($this->useConstructorAttributes && !empty($this->attributes)) {
+                $this->initAttributes(array_keys($this->attributes));
+            }
         }
     }
 
@@ -249,13 +275,17 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable
      *
      * @uses self::ensureAttribute()
      */
-    protected function initAttributesFromStruct(array $attributes)
+    protected function initAttributes(array $attributes)
     {
         foreach ($attributes as $name => $options) {
+            // if we only get an attribute name, init as options struct with defaults as we
+            // do not want to write redundant init code...
             if (is_int($name) && is_string($options)) {
-                $this->ensureAttribute($options);
-                $this->ensureAttributeRules($options);
+                $name = $options;
+                $options = [];
             }
+            // if we have attribute name with options
+            // we check and init the various possible options now
             if (is_string($name) && is_array($options)) {
                 if (isset($options[self::KEY_VALUE])) {
                     $this->ensureAttribute($name, $options[self::KEY_VALUE]);
