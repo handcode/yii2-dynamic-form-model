@@ -100,10 +100,18 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable
     /**
      * can be used inside a self::KEY_INPUT config array to define the items array that
      * should be used as items param when initializing a list input like dropDownList, checkBoxList,...
+     * The array is used "as is" so you have to define proper key => value pairs
+     *
      * as the items array will be used as items param before options, it should only be declared IF a
      * list input defined as type!
      */
     const KEY_INPUT_LIST_ITEMS = 'items';
+    /**
+     * same as KEY_INPUT_LIST_ITEMS
+     * difference:
+     * the given values are mapped as key => value pairs, so you can define simple arrays as items
+     */
+    const KEY_INPUT_LIST_ITEM_VALUES = 'itemValues';
     /**
      * can be used inside a self::KEY_INPUT config array to define a callback which will be called
      * to get the items array that should be used as items param when initializing a list input
@@ -478,13 +486,20 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable
                 $inputConfig[self::KEY_INPUT_LIST_ITEMS] = call_user_func($inputConfig[self::KEY_INPUT_LIST_ITEMS_CALLBACK]);
 
             }
-            // -> no list item callback but list items as array?
+            // -> no list item callback but list items as an array?
             if (empty($inputConfig[self::KEY_INPUT_LIST_ITEMS_CALLBACK])
                 && array_key_exists(self::KEY_INPUT_LIST_ITEMS, $input)
                 && is_array($input[self::KEY_INPUT_LIST_ITEMS])) {
 
                 $this->assignToAndUnsetFrom(self::KEY_INPUT_LIST_ITEMS, $input, $inputConfig);
 
+            }
+            // still no items but itemValues as an array that should be pamed as key->values?
+            if (empty($inputConfig[self::KEY_INPUT_LIST_ITEMS])
+                && array_key_exists(self::KEY_INPUT_LIST_ITEM_VALUES, $input)
+                && is_array($input[self::KEY_INPUT_LIST_ITEM_VALUES])) {
+                $inputConfig[self::KEY_INPUT_LIST_ITEMS] = array_combine($input[self::KEY_INPUT_LIST_ITEM_VALUES],$input[self::KEY_INPUT_LIST_ITEM_VALUES]);
+                $this->assignToAndUnsetFrom(self::KEY_INPUT_LIST_ITEM_VALUES, $input, $inputConfig);
             }
             // -> if still no callback, type or widget defined for this input, but we still have an "array"
             // we use "the first array item as type", like yii do with className config in various places.
