@@ -12,6 +12,8 @@ use Yii;
 use yii\base\DynamicModel;
 use yii\base\Model;
 use yii\helpers\ArrayHelper;
+use yii\helpers\Html;
+use yii\helpers\Inflector;
 use yii\helpers\Json;
 use yii\widgets\ActiveForm;
 
@@ -113,6 +115,16 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable
      */
     const KEY_INPUT_LIST_ITEM_VALUES = 'itemValues';
     /**
+     * can be used
+     * - at top level of the struct to define default fieldSet
+     * - within attribute definition to goup attributes in different fieldSets
+     * value will be the legend/name of the fieldeset
+     * each name will define a new fieldset when first found
+     * 
+     * if min. one fieldset is defined, all attributes withoiut defined fieldset are ordered in a 'default' set.
+     */
+    const KEY_FIELD_SET = 'fieldset';
+    /**
      * can be used inside a self::KEY_INPUT config array to define a callback which will be called
      * to get the items array that should be used as items param when initializing a list input
      * like dropDownList, checkBoxList,...
@@ -127,6 +139,11 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable
      * @var bool
      */
     public $useConstructorAttributes = false;
+
+    /**
+     * set optional default fieldset name for all attributes that have no fieldset defined
+     */
+    public $defaultFieldSet;
 
     /**
      * id is a counter to store the number of instances of this class
@@ -156,6 +173,8 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable
     protected $_attributeHints = [];
     protected $_attributeInputs = [];
     protected $_defaultInput = [];
+    protected $_fieldSets = [];
+    protected $_hiddenFieldSet = '_';
 
     /**
      * overload the constructor of the base class so attributes can be provided as
@@ -268,6 +287,9 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable
         if (isset($this->struct[self::KEY_INPUT])) {
             $this->initDefaultInput($this->struct[self::KEY_INPUT]);
         }
+        if (!empty($this->struct[self::KEY_FIELD_SET]) && is_string($this->struct[self::KEY_FIELD_SET])) {
+            $this->defaultFieldSet = $this->struct[self::KEY_FIELD_SET];
+        }
         if (isset($this->struct[self::KEY_ATTRIBUTES])) {
             $this->initAttributes($this->struct[self::KEY_ATTRIBUTES]);
         } else {
@@ -310,6 +332,9 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable
                 } else {
                     $this->ensureAttributeInput($name);
                 }
+                if (isset($options[self::KEY_FIELD_SET])) {
+                    $this->addToFieldSet($name, $options[self::KEY_FIELD_SET]);
+                }
                 if (isset($options[self::KEY_LABEL])) {
                     $this->setAttributeLabel($name, $options[self::KEY_LABEL]);
                 }
@@ -318,6 +343,38 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable
                 }
             }
         }
+    }
+
+    protected function addToFieldSet(string $name, string $set)
+    {
+        if (!array_key_exists($set, $this->_fieldSets)) {
+            $this->_fieldSets[$set] = [];
+        }
+        $this->_fieldSets[$set][] = $name;
+    }
+
+    /**
+     * get the (optional) fieldset for given attribute name
+     *
+     * set will be one of:
+     * - set defined whithin attribute struct
+     * - defaultFieldSet of this model
+     * - _hiddenFieldSet defined in this model
+     *
+     * @param string $name
+     *
+     * @return string
+     */
+    protected function getFieldSet(string $name)
+    {
+        if (!empty($this->_fieldSets)) {
+            foreach ($this->_fieldSets as $set => $attributes) {
+                if (in_array($name, $attributes)) {
+                    return $set;
+                }
+            }
+        }
+        return $this->defaultFieldSet ?: $this->_hiddenFieldSet;
     }
 
     protected function initDefaultInput(array|string $input)
@@ -605,18 +662,34 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable
     public function formFields(ActiveForm $form)
     {
         $inputs = [];
-        // fallback: use al attributes of the dynamicModel
+        // init fallback: use all attributes of the dynamicModel
         $attributes = $this->getAttributes();
         // if attributes are set via self::setStruct() only the defined attributes are used
         if (!empty($this->_structAttributeNames) && !empty($this->getAttributes())) {
             $attributes = $this->getAttributes($this->_structAttributeNames);
         }
+        // init default fieldset
+        $fieldsets = [];
         foreach ($attributes as $attribute => $value) {
             if (is_string($attribute)) {
-                $inputs[] = $this->getActiveFieldForAttribute($form, $attribute);
+                $set = $this->getFieldSet($attribute) ?: $this->_hiddenFieldSet;
+                $fieldsets[$set][] = $this->getActiveFieldForAttribute($form, $attribute);
+                #$inputs[] = $this->getActiveFieldForAttribute($form, $attribute);
             }
         }
-        return implode(PHP_EOL, $inputs);
+        $out = [];
+        foreach ($fieldsets as $set => $inputs) {
+            // attributes in hidden fieldset require no fieldSet Tag
+            if (!is_string($set) || $set === $this->_hiddenFieldSet) {
+                $out[] = implode(PHP_EOL, $inputs);
+            } else {
+                $out[] = Html::beginTag('fieldset');
+                $out[] = Html::tag('legend', Html::encode(Inflector::titleize($set)));
+                $out[] = implode(PHP_EOL, $inputs);
+                $out[] = Html::endTag('fieldset');
+            }
+        }
+        return implode(PHP_EOL, $out);
     }
 
     /**
