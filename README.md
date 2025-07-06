@@ -34,6 +34,8 @@ The struct is an array (or a json string that can be encoded to an array) with t
 - the `attributes` can be:
   - string that simply define the attribute name
   - array where the key is the attribute name and the value is an array of configOptions for the attribute
+- `fieldSet`: when defined the input for all attributes that have NO self fieldSet defined will be rendered within a 
+   filedSet Tag with given name as set-legend. When not defined these inputs will not be renderd in any fieldSets
 - attribute options can be:
   - `label`: the label returned for this attribute, @see Model::getAttributeLabel()
   - `hint`: the hint returned for this attribute, @see Model::getAttributeHint()
@@ -41,6 +43,8 @@ The struct is an array (or a json string that can be encoded to an array) with t
      inside the attributes
   - `input`: the config for the form input that will be rendered for the 
      attribute when `DynamicFormModel::formFields()` is called
+  - `fieldSet`: when defined the input for this attribute will be rendered within a filedSet Tag with given name
+     as set-legend.
 For the defined keys within the struct array explained above
 it is recommended to use the provided class constants.
 
@@ -158,10 +162,13 @@ The struct of the input config looks like:
     'type' => null,
     'options' => [],
     'items' => null,
+    'itemValues' => null,
     'itemsCallback' => null,
     ]
 ]
 ```
+
+TODO: descibe the input keys!
 
 ### full struct examples
 
