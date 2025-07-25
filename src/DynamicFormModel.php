@@ -7,11 +7,7 @@
 namespace handcode\dynamicFormModel;
 
 use JsonSerializable;
-use svelta\cck\cruds\models\Page;
-use Yii;
 use yii\base\DynamicModel;
-use yii\base\Model;
-use yii\helpers\ArrayHelper;
 use yii\helpers\Html;
 use yii\helpers\Inflector;
 use yii\helpers\Json;
@@ -33,7 +29,7 @@ use yii\widgets\ActiveForm;
  * @property-read array|mixed|string[] $defaultInput
  */
 
-class DynamicFormModel extends DynamicModel implements JsonSerializable
+class DynamicFormModel extends DynamicModel implements JsonSerializable, DynamicFormModelInterface
 {
     /**
      * key for the formName of the model
@@ -409,6 +405,11 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable
         }
     }
 
+    /**
+     * get the defaultInput config for each attribute that has no input defined in struct
+     *
+     * @return array
+     */
     public function getDefaultInput()
     {
         $fallback = [
