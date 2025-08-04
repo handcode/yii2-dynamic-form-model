@@ -113,8 +113,8 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     /**
      * can be used
      * - at top level of the struct to define default fieldSet
-     * - within attribute definition to goup attributes in different fieldSets
-     * value will be the legend/name of the fieldeset
+     * - within attribute definition to group attributes in different fieldSets
+     * value will be the legend/name of the fieldset
      * each name will define a new fieldset when first found
      * 
      * if min. one fieldset is defined, all attributes withoiut defined fieldset are ordered in a 'default' set.
