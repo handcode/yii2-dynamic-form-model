@@ -324,8 +324,9 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     {
         foreach ($properties as $name => $options) {
             // if we only get a property name, init as options struct with defaults as we
-            // do not want to write redundant init code...
-            if (is_int($name) && is_string($options)) {
+            // do not want to write redundant init code.
+            // in php the key name will be an int, but as in json the key can be also a string, we only check $options here.
+            if (is_string($options)) {
                 $name = $options;
                 $options = [];
             }
