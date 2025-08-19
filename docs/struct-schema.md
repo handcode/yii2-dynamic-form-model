@@ -2,21 +2,21 @@
 
 - ### formName:
   - scope: root level
-  - desc: formName of the model used in activeForms to namespace the attributes of the dynamic model
+  - desc: formName of the model used in activeForms to namespace the properties of the dynamic model
 - ### fieldset: 
   - desc: name of the form input group
   - type: null|string
   - scope: 
-    - at root the default for al attributes without specific fieldset config
-    - as attribute property the group for the spcific attribute
-- ### attributes
+    - at root the default for all properties without specific fieldset config
+    - as property config the group for the specific property
+- ### properties
   - scope: root level
   - type: null|string[]|array
     - if null
       - attributes for the model can be provided via constructor
       - see: `\handcode\dynamicFormModel\DynamicFormModel::$useConstructorAttributes`
     - if string[]
-      - string array items are treated as attribute names
+      - string array items are treated as property names
       - rules and input definitions are used from defaults
     - if array, key => value pairs can be:
       - **value**:
@@ -34,8 +34,8 @@
         - the attributeLabel
 - ### input:
   - **scope**: 
-    - if used as root property, it defines the default input used for all attributes without specific input config
-    - if used as attribute property it definies the input for the specific attribute
+    - if used as root property, it defines the default input used for all properties without specific input config
+    - if used as property option it defines the input for the specific property
   - **type**: null|string|array
     - if string:
       - value is used as input type, see yii ActiveField Types
@@ -43,11 +43,11 @@
       - `string`: if no callback, type or widget is defined, the first array item is used as tyype, like yii do with className config in various places
       - **options**: array of options for the activeInputField, if not set all array items without "special usage" are used
       - **inputCallback**:
-        - will be called with inputCallback(ActiveForm $form, Model $model, string $attribute, array $options) and should return the
+        - will be called with inputCallback(ActiveForm $form, Model $model, string $property, array $options) and should return the
           ActiveForm Input.
         - if defined, type, widget, etc. will be ignored and "the rest of the input config will be used as callback $options param
         - can be used at top level of the struct to define default input type
-        - or as key in the subarray within on attribute definition
+        - or as key in the subarray within on property definition
       - **widget**:
         - can be used inside a `input` config array to define a widgetClass name that should be used as inputWidget
         - if set, `KEY_INPUT_TYPE` will be ignored
@@ -67,7 +67,7 @@
         - nearly the same as items
         - difference: the given values are mapped as key => value pairs, so you can define simple arrays as items
 - ### rules:
-  - array of valid validation rules WITHOUT the first param (the attribute name)
-  - The attribute name will be appended dynamically in the rule while initializing the attributes from struct
+  - array of valid validation rules WITHOUT the first param (the property name)
+  - The property name will be appended dynamically in the rule while initializing the properties from struct
 
 

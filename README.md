@@ -1,5 +1,10 @@
 # DynamicFormModel implements a dynamicModel that is highly configurable with a given config struct and provide a method to get the activeForm fileds for the given struct.
 
+#### hint: attributes vs. properties
+The term `attribute(s)` is highly used inside yii models to access `properties` and therefor we use the term 'properties' in the struct to define `attributes` ;-)
+
+## dynamic properties (attributes)
+
 Like in the yii2 base `DynamicModel` attributes and their values can be simply set via constructor
 
 In addition to the base `DynamicModel` class, the attributes (first constructor param) can 
@@ -29,21 +34,21 @@ The struct is an array (or a json string that can be encoded to an array) with t
 
 - `formName` (string): defines the Model scope via @see Model::formName()
 - `rules` (array|string): the (default)rules used for validating input values
-- `attributes` (array): define the attribute names that should be "public properties" of the model.
+- `properties` (array): define the names that should be "public properties" of the model.
   if empty or not set, the keys from `DynamicFormModel::getAttributes()` is used
-- the `attributes` can be:
-  - string that simply define the attribute name
-  - array where the key is the attribute name and the value is an array of configOptions for the attribute
-- `fieldSet`: when defined the input for all attributes that have NO self fieldSet defined will be rendered within a 
+- the `properties` can be:
+  - string that simply define the property name
+  - array where the key is the property name and the value is an array of configOptions for the property
+- `fieldSet`: when defined the input for all properties that have NO self fieldSet defined will be rendered within a 
    filedSet Tag with given name as set-legend. When not defined these inputs will not be renderd in any fieldSets
-- attribute options can be:
-  - `label`: the label returned for this attribute, @see Model::getAttributeLabel()
-  - `hint`: the hint returned for this attribute, @see Model::getAttributeHint()
-  - `rules`: beside the defaultRules (see above) every attribute can define its own rules as subarray
-     inside the attributes
+- property options can be:
+  - `label`: the label returned for this property, @see Model::getAttributeLabel()
+  - `hint`: the hint returned for this property, @see Model::getAttributeHint()
+  - `rules`: beside the defaultRules (see above) every property can define its own rules as subarray
+     inside the properties
   - `input`: the config for the form input that will be rendered for the 
-     attribute when `DynamicFormModel::formFields()` is called
-  - `fieldSet`: when defined the input for this attribute will be rendered within a filedSet Tag with given name
+     property when `DynamicFormModel::formFields()` is called
+  - `fieldSet`: when defined the input for this property will be rendered within a filedSet Tag with given name
      as set-legend.
 For the defined keys within the struct array explained above
 it is recommended to use the provided class constants.
@@ -52,10 +57,10 @@ see: [DynamicFormModel](./src/DynamicFormModel.php)
 
 ## formFields for the model
 
-Beside the definition of attributes and rules, the model provide a Method to get
+Beside the definition of properties and rules, the model provide a Method to get
 the ActiveFormFields for this model which can be displayed within an ActiveForm
 
-This method will return form-fields for the given ActiveForm according to the dynamically assigned model attributes 
+This method will return form-fields for the given ActiveForm according to the dynamically assigned model properties 
 and their input configs.
 
 `self::formFields($form)`
@@ -71,21 +76,21 @@ and therefor can be stored as json simply be using `json_encode()` of with the w
 
 
 Rules Config can be done
-- on the top level of the struct, which will than be the default for all attributes which does not
+- on the top level of the struct, which will than be the default for all properties which does not
   provide own rules config.
-- as subarray of an attribute config in the struct
+- as subarray of an property config in the struct
 
 #### Format:
 - The given rules can be an array of rule arrays or a string which is simply
   treated as the validator name if no options are required for the rule validator
 - The resulting array should be an array of valid validation rules WITHOUT the
-  first param (the attribute name)
-- The attribute name will be appended dynamically while initializing the attribute
+  first param (the property name)
+- The property name will be appended dynamically while initializing the property
   rules from the given struct
 
 #### Examples:
 
-expected rule for e.g. attribute `name` should be:
+expected rule for e.g. property `name` should be:
 ```php
 $rules[] = [['name'], 'string', 'max' => 255]
 ```
@@ -100,7 +105,7 @@ the rules struct should be defined like:
 
 you can define multiple rules
 
-expected rules for attribute `name` should be:
+expected rules for property `name` should be:
 ```php
 $rules[] = [['name'], 'trim'];
 $rules[] = [['name'], 'string', 'max' => 255];
@@ -149,9 +154,9 @@ as we can not serialize closures!
 ### input config
 
 Input Config can be done 
-- on the top level of the struct, which will than be the default for all attributes which does not 
+- on the top level of the struct, which will than be the default for all properties which does not 
   provide their own input config.
-- as subarray of an attribute config in the struct
+- as subarray of an property config in the struct
 
 The struct of the input config looks like:
 
@@ -177,11 +182,11 @@ TODO: descibe the input keys!
 $dynamicFormModelValues = !empty($this->params) ? \yii\helpers\Json::decode($this->params) : [];
 $dynamicFormModel       = Yii::createObject(DynamicFormModel::class, [$dynamicFormModelValues]);
 
-# define the struct for the model, its attributes, rules and input types.
+# define the struct for the model, its properties, rules and input types.
 $dynamicFromConfig =
     [
         DynamicFormModel::KEY_NAME => 'dynamicPageParamsModel',
-        DynamicFormModel::KEY_ATTRIBUTES => [
+        DynamicFormModel::KEY_PROPERTIES => [
             'pageId' => [
                 DynamicFormModel::KEY_RULES => [
                     'integer'
@@ -209,7 +214,7 @@ $dynamicFromConfig =
                 DynamicFormModel::KEY_HINT => 'test for yii2 MaskedInput widget',
                 DynamicFormModel::KEY_INPUT => [
                     // define the inputWidgetClass and it's options that should be initialized
-                    // when the form filed for this attribute is rendered.
+                    // when the form field for this property is rendered.
                     DynamicFormModel::KEY_INPUT_WIDGET => MaskedInput::class,
                     DynamicFormModel::KEY_INPUT_OPTIONS => [
                         'mask' => '99-99',
@@ -218,14 +223,14 @@ $dynamicFromConfig =
             ],
             'status' => [
                 DynamicFormModel::KEY_INPUT => [
-                    // define callback which should provide the formInput for this attribute
+                    // define callback which should provide the formInput for this property
                     // ! be aware, that callback config like this, which is NOT serializable as
                     // ! json can NOT be used IF the config should be read/stored as (json)string
                     // ! e.g. in a DB
-                    DynamicFormModel::KEY_INPUT_CALLBACK => function($form, $model, $attribute, $options) {
+                    DynamicFormModel::KEY_INPUT_CALLBACK => function($form, $model, $property, $options) {
                         $items = [0 => YII::t('app', 'inactive'), 1 => YII::t('app', 'active')];
-                        $model->$attribute ?: $model->$attribute = 0;
-                        return $form->field($model, $attribute)->radioList($items, $options);
+                        $model->$property ?: $model->$property = 0;
+                        return $form->field($model, $property)->radioList($items, $options);
                     },
                 ]
             ]

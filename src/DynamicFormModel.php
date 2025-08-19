@@ -38,34 +38,34 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     const KEY_NAME = "formName";
 
     /**
-     * key of the struct array where the attributes are defined
+     * key of the struct array where the properties are defined
      * - can be used at top level of the struct
      */
-    const KEY_ATTRIBUTES = "attributes";
+    const KEY_PROPERTIES = "properties";
     /**
      * key of the rules defined in the struct.
      * - can be used at top level of the struct to define default rules
-     * - or as key in the subarray within on attribute definition.
+     * - or as key in the subarray within one property definition.
      */
     const KEY_RULES = "rules";
     /**
-     * key for the (init) value within one attribute definition
+     * key for the (init) value within one property definition
      */
     const KEY_VALUE = "value";
     /**
-     * key for the attributeLabel within one attribute definition
+     * key for the attributeLabel within one property definition
      * - will be used in activeFormFields
      */
     const KEY_LABEL = 'label';
     /**
-     * key for the attributeHint within one attribute definition
+     * key for the attributeHint within one property definition
      * - will be used in activeFormFields
      */
     const KEY_HINT = 'hint';
     /**
      * field input type definition for the generated form
      * - can be used at top level of the struct to define default input type
-     * - or as key in the subarray within on attribute definition
+     * - or as key in the subarray within on property definition
      */
     const KEY_INPUT = 'input';
     /**
@@ -75,7 +75,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      * - if defined, type, widget, etc. will be ignored and "the rest of the input config will be
      *   used as callback $options param
      * - can be used at top level of the struct to define default input type
-     * - or as key in the subarray within on attribute definition
+     * - or as key in the subarray within on property definition
      */
     const KEY_INPUT_CALLBACK = 'inputCallback';
     /**
@@ -113,11 +113,11 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     /**
      * can be used
      * - at top level of the struct to define default fieldSet
-     * - within attribute definition to group attributes in different fieldSets
+     * - within property definition to group properties in different fieldSets
      * value will be the legend/name of the fieldset
      * each name will define a new fieldset when first found
      * 
-     * if min. one fieldset is defined, all attributes withoiut defined fieldset are ordered in a 'default' set.
+     * if min. one fieldset is defined, all properties without defined fieldset are ordered in a 'default' set.
      */
     const KEY_FIELD_SET = 'fieldset';
     /**
@@ -130,14 +130,14 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     const KEY_INPUT_LIST_ITEMS_CALLBACK = 'itemsCallback';
 
     /**
-     * if true, and struct->attributes is empty, the properties which are set via model constructor are used
+     * if true, and struct->properties is empty, the properties which are set via model constructor are used
      *
      * @var bool
      */
     public $useConstructorAttributes = false;
 
     /**
-     * set optional default fieldset name for all attributes that have no fieldset defined
+     * set optional default fieldset name for all properties that have no fieldset defined
      */
     public $defaultFieldSet;
 
@@ -163,18 +163,18 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      *
      * @var array
      */
-    protected $_structAttributeNames = [];
+    protected $_structPropertyNames = [];
     protected $_defaultRules = [];
     protected $_formName;
     protected $_attributeHints = [];
-    protected $_attributeInputs = [];
+    protected $_propertyInputs = [];
     protected $_defaultInput = [];
     protected $_fieldSets = [];
     protected $_hiddenFieldSet = '_';
 
     /**
      * overload the constructor of the base class so attributes can be provided as
-     * json string in addition to array as in paretn
+     * json string in addition to array as in parent
      *
      * @inheritDoc
      * @param array|string $attributes
@@ -305,47 +305,47 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
         if (!empty($this->struct[self::KEY_FIELD_SET]) && is_string($this->struct[self::KEY_FIELD_SET])) {
             $this->defaultFieldSet = $this->struct[self::KEY_FIELD_SET];
         }
-        if (isset($this->struct[self::KEY_ATTRIBUTES])) {
-            $this->initAttributes($this->struct[self::KEY_ATTRIBUTES]);
+        if (isset($this->struct[self::KEY_PROPERTIES])) {
+            $this->initProperties($this->struct[self::KEY_PROPERTIES]);
         } else {
             // should constructor attributes used as fallback?
-            if ($this->useConstructorAttributes && !empty($this->attributes)) {
-                $this->initAttributes(array_keys($this->attributes));
+            if ($this->useConstructorAttributes && !empty($this->getAttributes())) {
+                $this->initProperties(array_keys($this->getAttributes()));
             }
         }
     }
 
     /**
-     * init the dynamicModel attributes and validation rules
+     * init the dynamicModel properties and validation rules
      *
-     * @uses self::ensureAttribute()
+     * @uses self::ensureProperty()
      */
-    protected function initAttributes(array $attributes)
+    protected function initProperties(array $properties)
     {
-        foreach ($attributes as $name => $options) {
-            // if we only get an attribute name, init as options struct with defaults as we
+        foreach ($properties as $name => $options) {
+            // if we only get a property name, init as options struct with defaults as we
             // do not want to write redundant init code...
             if (is_int($name) && is_string($options)) {
                 $name = $options;
                 $options = [];
             }
-            // if we have attribute name with options
+            // if we have property name with options
             // we check and init the various possible options now
             if (is_string($name) && is_array($options)) {
                 if (isset($options[self::KEY_VALUE])) {
-                    $this->ensureAttribute($name, $options[self::KEY_VALUE]);
+                    $this->ensureProperty($name, $options[self::KEY_VALUE]);
                 } else {
-                    $this->ensureAttribute($name);
+                    $this->ensureProperty($name);
                 }
                 if (isset($options[self::KEY_RULES])) {
-                    $this->ensureAttributeRules($name, $options[self::KEY_RULES]);
+                    $this->ensurePropertyRules($name, $options[self::KEY_RULES]);
                 } else {
-                    $this->ensureAttributeRules($name);
+                    $this->ensurePropertyRules($name);
                 }
                 if (isset($options[self::KEY_INPUT])) {
-                    $this->ensureAttributeInput($name, $options[self::KEY_INPUT]);
+                    $this->ensurePropertyInput($name, $options[self::KEY_INPUT]);
                 } else {
-                    $this->ensureAttributeInput($name);
+                    $this->ensurePropertyInput($name);
                 }
                 if (isset($options[self::KEY_FIELD_SET])) {
                     $this->addToFieldSet($name, $options[self::KEY_FIELD_SET]);
@@ -369,10 +369,10 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     }
 
     /**
-     * get the (optional) fieldset for given attribute name
+     * get the (optional) fieldset for given property name
      *
      * set will be one of:
-     * - set defined whithin attribute struct
+     * - set defined whithin property struct
      * - defaultFieldSet of this model
      * - _hiddenFieldSet defined in this model
      *
@@ -383,8 +383,8 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     protected function getFieldSet(string $name)
     {
         if (!empty($this->_fieldSets)) {
-            foreach ($this->_fieldSets as $set => $attributes) {
-                if (in_array($name, $attributes)) {
+            foreach ($this->_fieldSets as $set => $properties) {
+                if (in_array($name, $properties)) {
                     return $set;
                 }
             }
@@ -403,12 +403,12 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     }
 
     /**
-     * set the default Rules for this model that are used for all attributes which have no own rule
+     * set the default Rules for this model that are used for all properties which have no own rule
      * defined in self::struct
      *
      * - The given rules must be an array of rules or a string which can be decoded as Json
-     * - The resulting array should be an array of valid validation rules WITHOUT the first param (the attribute name)
-     * - The attribute name will be appended dynamically in the rule while initializing the attributes from struct
+     * - The resulting array should be an array of valid validation rules WITHOUT the first param (the property name)
+     * - The property name will be appended dynamically in the rule while initializing the properties from struct
      *
      * @param array|string $rules
      *
@@ -425,7 +425,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     }
 
     /**
-     * get the defaultInput config for each attribute that has no input defined in struct
+     * get the defaultInput config for each property that has no input defined in struct
      *
      * @return array
      */
@@ -438,7 +438,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     }
 
     /**
-     * get the defaultRule for each attribute that has no rule defined in struct
+     * get the defaultRule for each property that has no rule defined in struct
      *
      * @return array
      */
@@ -452,7 +452,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     }
 
     /**
-     * init the rules for given attribute from the rules values of the attribute struct itself,
+     * init the rules for given property from the rules values of the property struct itself,
      * or as fallback from getDefaultRules()
      *
      * TODO: check and fix so that multiple calls results in "clean" rule set (no duplicates)
@@ -462,7 +462,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      *
      * @return void
      */
-    protected function ensureAttributeRules(string $name, mixed $rules = null)
+    protected function ensurePropertyRules(string $name, mixed $rules = null)
     {
 
         $rules = $rules ?: $this->getDefaultRules();
@@ -493,7 +493,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     }
 
     /**
-     * init the input config for given attribute from the input values of the attribute struct itself,
+     * init the input config for given property from the input values of the property struct itself,
      * * or as fallback from getDefaultInput()
      *
      * @param string $name
@@ -501,7 +501,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      *
      * @return void
      */
-    protected function ensureAttributeInput(string $name, mixed $input = null)
+    protected function ensurePropertyInput(string $name, mixed $input = null)
     {
 
         $inputConfig = [
@@ -516,7 +516,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
         // if we get only one string as input config, just use it as input type.
         if (is_string($input)) {
             $inputConfig[self::KEY_INPUT_TYPE] = $input;
-            $this->_attributeInputs[$name] = $inputConfig;
+            $this->_propertyInputs[$name] = $inputConfig;
             return;
         }
         // if we got an array as input config we must check what should be done...
@@ -595,7 +595,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
 
         }
         // Yii::debug($inputConfig);
-        $this->_attributeInputs[$name] = $inputConfig;
+        $this->_propertyInputs[$name] = $inputConfig;
     }
 
     /**
@@ -612,35 +612,35 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     }
 
     /**
-     * ensure that the given $name exists as attributes within this dynamicModel
-     * - if the attribute already exist, nothing is done
-     * - else, the attribute will be defined with given value
-     * - in all cases self::ensureStructAttribute is called
+     * ensure that the given $name exists as properties within this dynamicModel
+     * - if the property already exist, nothing is done
+     * - else, the property will be defined with given value
+     * - in all cases self::ensureStructProperty is called
      *
      * @param string $name
      * @param null $value
      *
      * @return void
      */
-    protected function ensureAttribute(string $name, $value = null)
+    protected function ensureProperty(string $name, $value = null)
     {
         if (!$this->hasAttribute($name)) {
             $this->defineAttribute($name, $value);
         }
-        $this->ensureStructAttribute($name);
+        $this->ensureStructProperty($name);
     }
 
     /**
-     * ensure the given attribute name is defined in _structAttributeNames which
+     * ensure the given property name is defined in _structPropertyNames which
      * defines which values will be used in self::_toString and self::toJson()
      *
      * @param string $name
      *
      * @return void
      */
-    protected function ensureStructAttribute(string $name) {
-        if (!in_array($name, $this->_structAttributeNames)) {
-            $this->_structAttributeNames[] = $name;
+    protected function ensureStructProperty(string $name) {
+        if (!in_array($name, $this->_structPropertyNames)) {
+            $this->_structPropertyNames[] = $name;
         }
     }
 
@@ -671,7 +671,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     }
 
     /**
-     * return the ActiveForm fields for the attributes defined
+     * return the ActiveForm fields for the properties defined
      * in the struct of this model
      *
      * @param ActiveForm $form
@@ -683,23 +683,23 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     {
         $inputs = [];
         // init fallback: use all attributes of the dynamicModel
-        $attributes = $this->getAttributes();
-        // if attributes are set via self::setStruct() only the defined attributes are used
-        if (!empty($this->_structAttributeNames) && !empty($this->getAttributes())) {
-            $attributes = $this->getAttributes($this->_structAttributeNames);
+        $properties = $this->getAttributes();
+        // if properties are set via self::setStruct() only the defined properties are used
+        if (!empty($this->_structPropertyNames) && !empty($this->getAttributes())) {
+            $properties = $this->getAttributes($this->_structPropertyNames);
         }
         // init default fieldset
         $fieldsets = [];
-        foreach ($attributes as $attribute => $value) {
-            if (is_string($attribute)) {
-                $set = $this->getFieldSet($attribute) ?: $this->_hiddenFieldSet;
-                $fieldsets[$set][] = $this->getActiveFieldForAttribute($form, $attribute);
-                #$inputs[] = $this->getActiveFieldForAttribute($form, $attribute);
+        foreach ($properties as $property => $value) {
+            if (is_string($property)) {
+                $set = $this->getFieldSet($property) ?: $this->_hiddenFieldSet;
+                $fieldsets[$set][] = $this->getActiveFieldForProperty($form, $property);
+                #$inputs[] = $this->getActiveFieldForProperty($form, $property);
             }
         }
         $out = [];
         foreach ($fieldsets as $set => $inputs) {
-            // attributes in hidden fieldset require no fieldSet Tag
+            // properties in hidden fieldset require no fieldSet Tag
             if (!is_string($set) || $set === $this->_hiddenFieldSet) {
                 $out[] = implode(PHP_EOL, $inputs);
             } else {
@@ -714,20 +714,20 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
 
     /**
      * @param ActiveForm $form
-     * @param string $attribute
+     * @param string $property
      *
      * @return \yii\widgets\ActiveField
      * @throws \Exception
      */
-    protected function getActiveFieldForAttribute(ActiveForm $form, string $attribute)
+    protected function getActiveFieldForProperty(ActiveForm $form, string $property)
     {
 
-        // get the ActiveField instance for this attribute in this form
-        $activeField = $form->field($this, $attribute);
+        // get the ActiveField instance for this property in this form
+        $activeField = $form->field($this, $property);
 
-        // do we have input config for this attribute?
-        if (!empty($this->_attributeInputs[$attribute])) {
-            $inputConfig = $this->_attributeInputs[$attribute];
+        // do we have input config for this property?
+        if (!empty($this->_propertyInputs[$property])) {
+            $inputConfig = $this->_propertyInputs[$property];
 
             // callback which provide the whole form input?
             if (!empty($inputConfig[self::KEY_INPUT_CALLBACK])) {
@@ -735,7 +735,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
                     $inputConfig[self::KEY_INPUT_CALLBACK],
                     $form,
                     $this,
-                    $attribute,
+                    $property,
                     $inputConfig[self::KEY_INPUT_OPTIONS]
                 );
             }
@@ -771,12 +771,12 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
             );
         }
 
-        // still here? then this is the very last fallback for undefined attribute inputs...
+        // still here? then this is the very last fallback for undefined property inputs...
         return $activeField->input('text');
     }
 
     /**
-     * get object attributes as json from Serializer
+     * get object properties as json from Serializer
      *
      * @return string
      * @throws \JsonException
@@ -796,19 +796,19 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
 
     /**
      *
-     * get the attributes defined in struct as array for jsonSerializer like e.g. json_encode
+     * get the properties defined in struct as array for jsonSerializer like e.g. json_encode
      *
      * implementation of the JsonSerializable interface
      * @inheritDoc
      */
     public function jsonSerialize(): mixed
     {
-        $attributes = [];
-        if (!empty($this->_structAttributeNames) && !empty($this->getAttributes())) {
-            $attributes = $this->getAttributes($this->_structAttributeNames);
+        $properties = [];
+        if (!empty($this->_structPropertyNames) && !empty($this->getAttributes())) {
+            $properties = $this->getAttributes($this->_structPropertyNames);
         }
-        ksort($attributes);
-        return $attributes ?: [];
+        ksort($properties);
+        return $properties ?: [];
     }
 
     /**
