@@ -12,6 +12,7 @@
     ],
     "require": {
         "php": "^8.0",
+        "ext-json": "*",
         "yiisoft/yii2": "~2.0.0"
     },
     "autoload": {
