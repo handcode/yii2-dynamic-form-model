@@ -40,7 +40,7 @@
     - if string:
       - value is used as input type, see yii ActiveField Types
     - if array key value pairs can be:
-      - `string`: if no callback, type or widget is defined, the first array item is used as tyype, like yii do with className config in various places
+      - `string`: if no callback, type or widget is defined, the first array item is used as type, like yii do with className config in various places
       - **options**: array of options for the activeInputField, if not set all array items without "special usage" are used
       - **inputCallback**:
         - will be called with inputCallback(ActiveForm $form, Model $model, string $property, array $options) and should return the
