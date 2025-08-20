@@ -572,7 +572,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
                 $this->assignToAndUnsetFrom(self::KEY_INPUT_LIST_ITEMS, $input, $inputConfig);
 
             }
-            // still no items but itemValues as an array that should be pamed as key->values?
+            // still no items but itemValues as an array that should be mapped as key->values?
             if (empty($inputConfig[self::KEY_INPUT_LIST_ITEMS])
                 && array_key_exists(self::KEY_INPUT_LIST_ITEM_VALUES, $input)
                 && is_array($input[self::KEY_INPUT_LIST_ITEM_VALUES])) {
