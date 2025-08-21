@@ -46,14 +46,35 @@ interface DynamicFormModelInterface
     public function getStruct();
 
     /**
-     * validate the given struct
-     * - struct can be a php array
+     * ensure an array from given struct
+     * - struct can be a php array -> nothing is done
      * - a json string that can be decoded to the struct array
      *
      * @param array|string $struct
      * @return array|false struct array or false if not valid
      */
-    public function validateStruct(array|string $struct);
+    public function structToArray(array|string $struct);
+
+    /**
+     * validate struct against struct specs
+     * if no struct is provided as argument, struct from self::getStruct()
+     * should be validated.
+     *
+     * if errors are found, they should be accessible via
+     * self::getStructErrors()
+     *
+     * @param array|string|null $struct
+     * @return boolean
+     */
+    public function validateStruct(array|string $struct = null);
+
+    /**
+     * if errors where found while validating struct with self::validateStruct(),
+     * the errors (if any) will be returned as array, else (no errors or not validated) `null`
+     *
+     * @return null|array
+     */
+    public function getStructErrors();
 
     /**
      * get the defaultRule for each attribute that has no rule defined in struct

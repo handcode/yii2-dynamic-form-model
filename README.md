@@ -313,7 +313,10 @@ The generated HTML FormFields will look like:
 ```
 ### struct validation
 
-If you want to validate a given struct, you can use the [DynamicFormModelStruct](./src/DynamicFormModelStruct.php) which
+To validate the struct schema of a `DynamicFormModel` instance use the `validateStruct()` method.
+If not valid, struct errors can be accessed withc the `getStructErrors()` method.
+
+If you want to validate a given struct, without or before initializing a `DynamicFormModel`, you can use the [DynamicFormModelStruct](./src/DynamicFormModelStruct.php) which
 itself is a DynamicModel with "funny" validation methods to ensure the given struct is valid for [DynamicFormModel](./src/DynamicFormModel.php).
 
 Here is an example of an inline validation method for a `json_struct` attribute of an ActiveRecord which should be saved in a db:

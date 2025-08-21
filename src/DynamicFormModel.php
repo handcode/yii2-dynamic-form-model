@@ -142,6 +142,13 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     public $defaultFieldSet;
 
     /**
+     * class that is used in self::validateStruct() as validation model
+     *
+     * @var string
+     */
+    public $structValidationModelClass = DynamicFormModelStruct::class;
+
+    /**
      * id is a counter to store the number of instances of this class
      * if no fromName is given via config struct,
      * this counter will be appended to the parent::formName()
@@ -153,7 +160,9 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     static protected $id = 0;
 
     /**
-     * @var array|string|null
+     * false indicate that the struct is not set via self::setStruct() yet
+     *
+     * @var array|string|null|false
      */
     protected $_struct;
 
@@ -171,6 +180,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     protected $_defaultInput = [];
     protected $_fieldSets = [];
     protected $_hiddenFieldSet = '_';
+    protected $_structErrors;
 
     /**
      * overload the constructor of the base class so attributes can be provided as
@@ -238,7 +248,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     public function setStruct(array|string $struct)
     {
         try {
-           $this->_struct = $this->validateStruct($struct);
+           $this->_struct = $this->structToArray($struct);
         } catch(\Exception) {
              \Yii::error('invalid json provided as struct', __METHOD__);
             return false;
@@ -257,14 +267,14 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     }
 
     /**
-     * validate the given struct
-     * - struct can be a php array
+     * ensure we get an array from given struct
+     * - struct can be a php array -> nothing is done
      * - a json string that can be decoded to the struct array
      *
      * @param array|string $struct
-     * @return array|false struct array or false if not valid
+     * @return array|null struct array or null if string is not valid json
      */
-    public function validateStruct(array|string $struct)
+    public function structToArray(array|string $struct)
     {
         if (is_array($struct)) {
             return $struct;
@@ -277,10 +287,10 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
                 }
             } catch(\Exception) {
                 \Yii::error('invalid json provided as struct', __METHOD__);
-                return false;
+                return null;
             }
         }
-        return false;
+        return null;
     }
 
     /**
@@ -835,5 +845,27 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
         } catch (\JsonException $e) {
             return false;
         }
+    }
+
+    /**
+     * @param array|string|null $struct
+     * @return bool
+     */
+    public function validateStruct(array|string $struct = null)
+    {
+        $struct = $struct ?: $this->getStruct();
+        $validationModel = new DynamicFormModelStruct($struct);
+        if (! $validationModel->validate()) {
+            $this->_structErrors = $validationModel>$this->getErrors();
+        }
+        return empty($this->_structErrors);
+    }
+
+    /**
+     * @return array|null
+     */
+    public function getStructErrors()
+    {
+        return $this->_structErrors;
     }
 }
