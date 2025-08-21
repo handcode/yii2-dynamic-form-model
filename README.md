@@ -1,4 +1,10 @@
-# DynamicFormModel implements a dynamicModel that is highly configurable with a given config struct and provide a method to get the activeForm fileds for the given struct.
+# yii2 DynamicFormModel 
+
+DynamicFormModel implements a yii2 dynamicModel that is highly configurable with a config struct and provide methods to 
+get attributes, the activeForm fields and input validation defined in the struct.
+
+As the input (the struct and the attribute values) and the output (attribute values after formInput witch validation) can be json,
+this Class can be used to define dynamic ContentTypes when the struct of the type and the content values should be stored as json in DB.
 
 ### hint: attributes vs. properties
 The term `attribute(s)` is highly used inside yii models to access `properties` and therefor we use the term 'properties' in the struct to define `attributes` ;-)
