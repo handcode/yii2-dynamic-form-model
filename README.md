@@ -1,7 +1,14 @@
 # DynamicFormModel implements a dynamicModel that is highly configurable with a given config struct and provide a method to get the activeForm fileds for the given struct.
 
-#### hint: attributes vs. properties
+### hint: attributes vs. properties
 The term `attribute(s)` is highly used inside yii models to access `properties` and therefor we use the term 'properties' in the struct to define `attributes` ;-)
+
+### hint: closures
+closures as option values are allowed in various places, but can only be used if the struct is plain PHP and NOT defined/used/safed as Json,
+as we can not serialize closures!
+
+If you want to use callbacks in serializable structs you must define the callbacks as callable functions or (static) methods 
+in your code and then set the name as callback in the struct.
 
 ## dynamic properties (attributes)
 
@@ -53,7 +60,9 @@ The struct is an array (or a json string that can be encoded to an array) with t
 For the defined keys within the struct array explained above
 it is recommended to use the provided class constants.
 
-see: [DynamicFormModel](./src/DynamicFormModel.php)
+For a more detailed definition of the struct schema see: [./docs/struct-schema](./docs/struct-schema.md)
+
+or read the code ;-) [DynamicFormModel](./src/DynamicFormModel.php)
 
 ## formFields for the model
 
@@ -173,7 +182,7 @@ The struct of the input config looks like:
 ]
 ```
 
-TODO: descibe the input keys!
+For a more detailed definition of the struct schema see: [./docs/struct-schema](./docs/struct-schema.md)
 
 ### full struct examples
 
@@ -301,4 +310,40 @@ The generated HTML FormFields will look like:
     <label><input type="radio" name="dynamicPageParamsModel[status]" value="1" checked=""> active</label></div>
   <div class="help-block"></div>
 </div>  
+```
+### struct validation
+
+If you want to validate a given struct, you can use the [DynamicFormModelStruct](./src/DynamicFormModelStruct.php) which
+itself is a DynamicModel with "funny" validation methods to ensure the given struct is valid for [DynamicFormModel](./src/DynamicFormModel.php).
+
+Here is an example of an inline validation method for a `json_struct` attribute of an ActiveRecord which should be saved in a db:
+
+```php
+    public function validateJsonStruct($attribute, $params, $validator)
+    {
+        $struct = $this->$attribute;
+        if (is_string($struct)) {
+            $struct = json_decode($struct, true);
+        }
+        # init validation model with the struct that should be validated
+        $validationModel = new DynamicFormModelStruct($struct);
+        # as we want to safe the struct as json, we disallow closures as callbacks
+        $validationModel->allowClosures = false;
+        # validate the struct
+        $validationModel->validate();
+        # and if the validation model has errors, we add them to the "main Model attribute"
+        # to be able to find the errors in the struct, the validation model adds the "path" (e.g. properties.title.type) as error key.
+        if ($validationModel->hasErrors()) {
+            foreach ($validationModel->getErrors() as $key => $error) {
+                if (is_string($error)) {
+                    $this->addError($attribute, implode(': ', [$key, $error]));
+                }
+                if (is_array($error)) {
+                    foreach ($error as $errorMsg) {
+                        $this->addError($attribute, implode(': ', [$key, $errorMsg]));
+                    }
+                }
+            }
+        }
+    }
 ```
