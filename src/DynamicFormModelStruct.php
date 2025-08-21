@@ -71,7 +71,6 @@ class DynamicFormModelStruct extends DynamicModel
      */
     public function validateStructProperties($attribute, $params, $validator)
     {
-        \Yii::debug("validate: " . $attribute);
         $attributeValue = $this->$attribute;
         // if empty just return as anything here is optional
         if (empty($attributeValue)) {
@@ -148,7 +147,6 @@ class DynamicFormModelStruct extends DynamicModel
      */
     public function validateStructInput($attribute, $params, $validator)
     {
-        \Yii::debug("validate: " . $attribute);
         $this->validateInputValue($this->$attribute, $attribute);
 
     }
@@ -163,7 +161,6 @@ class DynamicFormModelStruct extends DynamicModel
      */
     public function validateStructRules($attribute, $params, $validator)
     {
-        \Yii::debug("validate: " . $attribute);
         $this->validateRulesValue($this->$attribute, $attribute);
     }
 
@@ -177,7 +174,6 @@ class DynamicFormModelStruct extends DynamicModel
      */
     public function validateStructFieldset($attribute, $params, $validator)
     {
-        \Yii::debug("validate: " . $attribute);
         $this->validateFieldsetValue($this->$attribute, $attribute);
     }
 
@@ -191,7 +187,6 @@ class DynamicFormModelStruct extends DynamicModel
      */
     public function validateStructFormname($attribute, $params, $validator)
     {
-        \Yii::debug("validate: " . $attribute);
         if (! $this->emptyOrString($this->$attribute)) {
             $this->addError($attribute, 'type of formName must be: null or string');
         }
@@ -365,11 +360,12 @@ class DynamicFormModelStruct extends DynamicModel
     public function addError($attribute, $error = '')
     {
         $errorKey = $this->buildErrorNameFromStructPath($attribute);
-        #parent::addError($errorKey, implode(': ', [$errorKey, $error]));
         parent::addError($errorKey, $error);
     }
 
     /**
+     * generate string from given path array that is used as key for errors
+     *
      * @param array|string $in
      * @return string
      */
@@ -381,6 +377,13 @@ class DynamicFormModelStruct extends DynamicModel
         return $in;
     }
 
+    /**
+     * add $name to the end of the $path array
+     *
+     * @param $name
+     * @param $path
+     * @return mixed|string[]
+     */
     protected static function pathAdd($name, $path)
     {
         if (is_string($path)) {
