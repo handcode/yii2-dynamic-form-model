@@ -6,8 +6,9 @@
 
 namespace handcode\dynamicFormModel;
 
+use Yii;
 use yii\base\DynamicModel;
-use yii\helpers\Inflector;
+use yii\base\InvalidConfigException;
 use yii\helpers\Json;
 
 /**
@@ -18,11 +19,28 @@ class DynamicFormModelStruct extends DynamicModel
 {
 
     /**
-     * set to false if struct must json serializable as we can not "convert" closures in jsonString
+     * should be false if struct must json serializable as we can not "convert" closures in jsonString
      *
      * @var bool
      */
-    public $allowClosures = true;
+    public $allowClosures = false;
+
+    /**
+     * if true the validation only checks "known" property options
+     * and ignore all "unknown"
+     *
+     * @var bool
+     */
+    public $allowUndefined = false;
+
+    /**
+     * dynamicFormModel class from which the constant values for option keys should be used.
+     * beside this is an edge case, it is required to be able to redefine key constant values
+     * in subclasses if required for whatever reason
+     *
+     * @var string
+     */
+    public $dynamicFormModelClass = DynamicFormModel::class;
 
     public function __construct(array|string $attributes = [], $config = [])
     {
@@ -30,7 +48,7 @@ class DynamicFormModelStruct extends DynamicModel
             try {
                 $encodedAttributes = Json::decode($attributes);
                 if ($encodedAttributes) {
-                    $attributes =$encodedAttributes;
+                    $attributes = $encodedAttributes;
                 }
             } catch(\Exception) {
                 \Yii::error('invalid json provided as struct', __METHOD__);
@@ -41,22 +59,26 @@ class DynamicFormModelStruct extends DynamicModel
 
     public function rules()
     {
+        if (!is_a($this->dynamicFormModelClass, DynamicFormModelInterface::class, true)) {
+            throw new InvalidConfigException('dynamicFormModel class must implement DynamicFormModelInterface');
+        }
+
         $rules = parent::rules();
         // as we are ian dynamic model context we must check if the (optional) attributes are set to prevent undefined errors
-        if ($this->hasAttribute(DynamicFormModel::KEY_PROPERTIES)) {
-            $rules[] = [[DynamicFormModel::KEY_PROPERTIES], 'validateStructProperties'];
+        if ($this->hasAttribute($this->dynamicFormModelClass::KEY_PROPERTIES)) {
+            $rules[] = [[$this->dynamicFormModelClass::KEY_PROPERTIES], 'validateStructProperties'];
         }
-        if ($this->hasAttribute(DynamicFormModel::KEY_INPUT)) {
-            $rules[] = [[DynamicFormModel::KEY_INPUT], 'validateStructInput'];
+        if ($this->hasAttribute($this->dynamicFormModelClass::KEY_INPUT)) {
+            $rules[] = [[$this->dynamicFormModelClass::KEY_INPUT], 'validateStructInput'];
         }
-        if ($this->hasAttribute(DynamicFormModel::KEY_RULES)) {
-            $rules[] = [[DynamicFormModel::KEY_RULES], 'validateStructRules'];
+        if ($this->hasAttribute($this->dynamicFormModelClass::KEY_RULES)) {
+            $rules[] = [[$this->dynamicFormModelClass::KEY_RULES], 'validateStructRules'];
         }
-        if ($this->hasAttribute(DynamicFormModel::KEY_NAME)) {
-            $rules[] = [[DynamicFormModel::KEY_NAME], 'string'];
+        if ($this->hasAttribute($this->dynamicFormModelClass::KEY_NAME)) {
+            $rules[] = [[$this->dynamicFormModelClass::KEY_NAME], 'string'];
         }
-        if ($this->hasAttribute(DynamicFormModel::KEY_FIELD_SET)) {
-            $rules[] = [[DynamicFormModel::KEY_FIELD_SET], 'validateStructFieldset'];
+        if ($this->hasAttribute($this->dynamicFormModelClass::KEY_FIELD_SET)) {
+            $rules[] = [[$this->dynamicFormModelClass::KEY_FIELD_SET], 'validateStructFieldset'];
         }
         return $rules;
     }
@@ -89,44 +111,58 @@ class DynamicFormModelStruct extends DynamicModel
                 if (is_string($value) && $this->validateVarname($value, [$attribute, (string)$value])) {
                     continue;
                 }
-                // else: check the struct of the array and it's childs
+                // else: check the struct of the array and it's children
                 if (is_array($value)) {
-                    // if we got an array, the key is the property name and must be a valid php var name
+                    // if we got an array, the key is the property name and therefor must be a valid php var name
                     $this->validateVarname($key, [$attribute, (string)$key]);
-                    foreach ($value as $childKey => $childValue) {
-                        // validate input child values
-                        if ($childKey === DynamicFormModel::KEY_INPUT) {
-                            $this->validateInputValue($childValue,  [$attribute, $key, $childKey]);
+
+                    foreach ($value as $optionKey => $optionValue) {
+                        // validate property type and if set to object the object values
+                        if ($optionKey === $this->dynamicFormModelClass::KEY_PROPERTY_TYPE) {
+                            $this->validatePropertyTypeValue($optionValue,  [$attribute, $key, $optionKey]);
+                            if ($optionValue === $this->dynamicFormModelClass::PROPERTY_TYPE_OBJECT) {
+                                // here we MUST use the $value array from parent foreach and return (break)
+                                // from this loop as object validation should validate all other
+                                // option values itself.
+                                $this->validatePropertyTypeObject($value,  [$attribute, $key]);
+                                break;
+                            }
                             continue;
                         }
-                        // validate rules child values
-                        if ($childKey === DynamicFormModel::KEY_RULES) {
-                            $this->validateRulesValue($childValue,  [$attribute, $key, $childKey]);
+                        // validate property input values
+                        if ($optionKey === $this->dynamicFormModelClass::KEY_INPUT) {
+                            $this->validateInputValue($optionValue,  [$attribute, $key, $optionKey]);
                             continue;
                         }
-                        // validate fieldset child value
-                        if ($childKey === DynamicFormModel::KEY_FIELD_SET) {
-                            $this->validateFieldsetValue($childValue, [$attribute, $key, $childKey]);
+                        // validate property rules values
+                        if ($optionKey === $this->dynamicFormModelClass::KEY_RULES) {
+                            $this->validateRulesValue($optionValue,  [$attribute, $key, $optionKey]);
                             continue;
                         }
-                        // validate hint child value
-                        if ($childKey === DynamicFormModel::KEY_HINT) {
-                            $this->validatePropertyHintValue($childValue, [$attribute, $key, $childKey]);
+                        // validate property fieldset value
+                        if ($optionKey === $this->dynamicFormModelClass::KEY_FIELD_SET) {
+                            $this->validateFieldsetValue($optionValue, [$attribute, $key, $optionKey]);
                             continue;
                         }
-                        // validate label child value
-                        if ($childKey === DynamicFormModel::KEY_LABEL) {
-                            $this->validatePropertyLabelValue($childValue, [$attribute, $key, $childKey]);
+                        // validate property hint value
+                        if ($optionKey === $this->dynamicFormModelClass::KEY_HINT) {
+                            $this->validatePropertyHintValue($optionValue, [$attribute, $key, $optionKey]);
+                            continue;
+                        }
+                        // validate property label value
+                        if ($optionKey === $this->dynamicFormModelClass::KEY_LABEL) {
+                            $this->validatePropertyLabelValue($optionValue, [$attribute, $key, $optionKey]);
                             continue;
                         }
                         // validate property default value
-                        if ($childKey === DynamicFormModel::KEY_VALUE) {
-                            $this->validatePropertyDefaultValue($childValue, [$attribute, $key, $childKey]);
+                        if ($optionKey === $this->dynamicFormModelClass::KEY_VALUE) {
+                            $this->validatePropertyDefaultValue($optionValue, [$attribute, $key, $optionKey]);
                             continue;
                         }
-
-                        $this->addError([$attribute, (string)$key], 'unknown option: ' . (string)$childKey);
-
+                        // strict validation here?
+                        if (!$this->allowUndefined) {
+                            $this->addError([$attribute, (string)$key], 'unknown option: ' . (string)$optionKey);
+                        }
                     }
 
                 }
@@ -193,6 +229,42 @@ class DynamicFormModelStruct extends DynamicModel
     }
 
     /**
+     * validate property type value
+     *
+     * @param $value
+     * @param $structPath
+     * @return void
+     */
+    protected function validatePropertyTypeValue($value, $structPath)
+    {
+        if (!is_string($value)) {
+            $this->addError($structPath, 'value for type must be a string');
+        }
+        if (!in_array($value, $this->dynamicFormModelClass::validPropertyTypes())) {
+            $this->addError($structPath, 'value for type is not a valid property type');
+        }
+    }
+
+    protected function validatePropertyTypeObject(array $struct, $structPath)
+    {
+        $validationModel = Yii::createObject(static::class, [$struct]);
+        if (! $validationModel->validate()) {
+            if (is_array($validationModel->getErrors())) {
+                foreach ($validationModel->getErrors() as $path => $errors) {
+                    $ePath = $structPath;
+                    array_push($ePath, $path);
+                    foreach ($errors as $error) {
+                        $this->addError($ePath, $error);
+                    }
+                }
+            } else {
+                $this->addError($structPath, 'undefined error while validating property of type object');
+            }
+        }
+        return empty($validationModel->getErrors());
+    }
+
+    /**
      * validate value for one 'input' key
      *
      * @param $value
@@ -208,16 +280,16 @@ class DynamicFormModelStruct extends DynamicModel
             foreach ($value as $optKey => $optValue) {
                 $optPath = self::pathAdd($optKey, $structPath);
                 // check callback options
-                if ($optKey === DynamicFormModel::KEY_INPUT_CALLBACK
-                    || $optKey === DynamicFormModel::KEY_INPUT_LIST_ITEMS_CALLBACK
+                if ($optKey === $this->dynamicFormModelClass::KEY_INPUT_CALLBACK
+                    || $optKey === $this->dynamicFormModelClass::KEY_INPUT_LIST_ITEMS_CALLBACK
                 ) {
                     $this->validateCallbackValue($optValue, $optPath);
                     continue;
                 }
                 // check options that must be arrays
-                if ($optKey === DynamicFormModel::KEY_INPUT_LIST_ITEM_VALUES
-                    || $optKey === DynamicFormModel::KEY_INPUT_LIST_ITEMS
-                    || $optKey === DynamicFormModel::KEY_INPUT_OPTIONS
+                if ($optKey === $this->dynamicFormModelClass::KEY_INPUT_LIST_ITEM_VALUES
+                    || $optKey === $this->dynamicFormModelClass::KEY_INPUT_LIST_ITEMS
+                    || $optKey === $this->dynamicFormModelClass::KEY_INPUT_OPTIONS
                 ) {
                     if (!is_array($optValue)) {
                         $this->addError($optPath, 'type of input.' . $optKey . ' must be an array');
@@ -225,7 +297,7 @@ class DynamicFormModelStruct extends DynamicModel
                     continue;
                 }
                 // check string options
-                if ($optKey === DynamicFormModel::KEY_INPUT_WIDGET) {
+                if ($optKey === $this->dynamicFormModelClass::KEY_INPUT_WIDGET) {
                     if (!$this->emptyOrString($optValue)) {
                         $this->addError($optPath, 'type of input.' . $optKey . ' must be: null or string');
                     }
