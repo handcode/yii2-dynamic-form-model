@@ -3,26 +3,32 @@
 DynamicFormModel implements a yii2 dynamicModel that is highly configurable with a config struct and provide methods to 
 get attributes, the activeForm fields and input validation defined in the struct.
 
-As the input (the struct and the attribute values) and the output (attribute values after formInput witch validation) can be json,
+As the input (the struct and the attribute values) and the output (attribute values after validation) can be json,
 this class can be used to define dynamic ContentTypes where the struct of the type and the content values can or should be stored 
 as json in DB.
 
+As DynamicFormModel use yii2 base model functionality, activeForm fields, yii2 validation rules etc. 
+you can define (nearly) all yii2 model validation and activeForm definitions that are possible.
+- default and custom validators, etc.
+- default activeFormFields, InputWidgets etc.
+
 ### hint: attributes vs. properties
-The term `attribute(s)` is highly used inside yii models to access `properties` and therefor we use the term 'properties' in the struct to define `attributes` ;-)
+The term `attribute(s)` is highly used inside yii models to access `properties` and therefor we use the term 'properties' 
+in the struct to define `attributes` ;-)
 
 ### hint: closures
-closures as option values are allowed in various places, but can only be used if the struct is plain PHP and NOT defined/used/safed as Json,
-as we can not serialize closures!
+closures as option values are allowed in various places, but can only be used if the struct is plain PHP and NOT 
+defined/used/safed as Json, as we can not serialize closures!
 
-If you want to use callbacks in serializable structs you must define the callbacks as callable functions or (static) methods 
-in your code and then set the name as callback in the struct.
+If you want to use callbacks in serializable structs you must define the callbacks as callable functions or (static) 
+methods in your code and then set the name as callback in the struct.
 
 ## dynamic properties (attributes)
 
-Like in the yii2 base `DynamicModel` attributes and their values can be simply set via constructor
+Like in the yii2 base `DynamicModel` attributes and their values can be simply set via constructor.
 
 In addition to the base `DynamicModel` class, the attributes (first constructor param) can 
-also be provided as JSON strings.
+also be provided as JSON string.
 
 So this is all valid and equal:
 ```php
@@ -44,17 +50,24 @@ The additional config struct can be applied by calling `DynamicFormModel::setStr
 
 ### nested properties 
 
-Beside the "simple" definition of scalar attributes, properties can be of `object` which allows us to define 
-structured property sets as each `object` property will result in a DynamicFormModel itself.
+Beside the "simple" definition of scalar attributes like strings, integer etc., properties can be of `type` `object` 
+which allows us to define structured property sets. Each `object` property creates its own, auto-generated
+DynamicFormModel instance.
 
-The default input and rules definition from the "root" level of the given struct are inherited to the child objects, 
-but can of course also be overridden there.
+As child objects are full-featured DynamicFormModel instances, they can also have properties of `type` `object`,
+which will result in further child objects, which also can have objects, which....
+
+As child objects are full-featured DynamicFormModel instances, they can also have properties of `type` `object`,
+which will result in other child objects, which also can have objects, which....
+
+The default input and rules definition from the "parent" level of the given struct are inherited to the child objects, 
+but can of course also be overridden at any level.
 
 In order to preserve the nested structure of properties in html forms, the FormNames of the subobjects 
 are automatically set accordingly.
 
-To reflect the structure also in the HTML form while redering the formFields, 
-formFields of nested objects are encapsulated in fieldsets.
+To reflect the structure also in the HTML form while rendering the formFields, 
+formFields of nested objects are encapsulated in (nested) fieldsets.
 
 See the `nested struct example` below.
 

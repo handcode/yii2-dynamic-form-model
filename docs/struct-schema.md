@@ -10,8 +10,10 @@
     - at root the default for all properties without specific fieldset config
     - as property config the group for the specific property
 - ### properties
-  - scope: root level
-  - type: null|string[]|array
+  - **scope**: 
+    - root level
+    - property option for properties of type `object`
+  - ***type***: null|string[]|array
     - if null
       - attributes for the model can be provided via constructor
       - see: `\handcode\dynamicFormModel\DynamicFormModel::$useConstructorAttributes`
@@ -37,10 +39,13 @@
       - **label**:
         - type: null|string
         - the attributeLabel
+      - **properties**: `@properties-ref`
+        - only valid in type `object` properties
 - ### input:
   - **scope**: 
     - if used as root property, it defines the default input used for all properties without specific input config
     - if used as property option it defines the input for the specific property
+    - if used as property type `object` option it defines the default input for the child Object
   - **type**: null|string|array
     - if string:
       - value is used as input type, see yii ActiveField Types
@@ -72,7 +77,12 @@
         - nearly the same as items
         - difference: the given values are mapped as key => value pairs, so you can define simple arrays as items
 - ### rules:
-  - array of valid validation rules WITHOUT the first param (the property name)
-  - The property name will be appended dynamically in the rule while initializing the properties from struct
+  - **scope**:
+    - if used as root property, it defines the default rules used for all properties without specific rules config
+    - if used as property option it defines the rules for the specific property
+    - if used as property type `object` option it defines the default rules for the child Object
+  - **syntax**:
+      - array of valid validation rules WITHOUT the first param (the property name)
+      - The property name will be appended dynamically in the rule while initializing the properties from struct
 
 
