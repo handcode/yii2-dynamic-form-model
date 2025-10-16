@@ -19,9 +19,14 @@
       - string array items are treated as property names
       - rules and input definitions are used from defaults
     - if array, key => value pairs can be:
+      - **type**:
+        - type: string
+        - value can be `attribute` or `object`
+        - if `object` it will be initialized as a child DynamicFormModel with its options as struct and 
+          therefor MUST have an options array with min. `properties` defined
       - **value**:
         - typ: mixed
-        - current/default value, values can also provided via contructor init 
+        - current/default value; values can also provided via contructor init 
         - see: `\handcode\dynamicFormModel\DynamicFormModel::$useConstructorAttributes`
       - **input**: `@input-ref`
       - **rules**: `@rules-ref`
