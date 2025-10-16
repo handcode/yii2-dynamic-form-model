@@ -7,7 +7,9 @@
 namespace handcode\dynamicFormModel;
 
 use JsonSerializable;
+use Yii;
 use yii\base\DynamicModel;
+use yii\base\InvalidConfigException;
 use yii\helpers\Html;
 use yii\helpers\Inflector;
 use yii\helpers\Json;
@@ -19,8 +21,10 @@ use yii\widgets\ActiveForm;
  * - that accepts attributes as json string as first param for _construct()
  * - implements the JsonSerializable interface and therefor can be easily "used" as json
  * - have a "funny" config struct that can be used to build very simple,
- *   but also very complex and flexible dynamicModels, with properties liek hints, labels,...
+ *   but also very complex and flexible dynamicModels, with properties like hints, labels,...
  *   but also validation rules, inputFiled config and some more.
+ * - dynamicModels can have properties of type "object" which will be "self-contained"
+ *   nested dynamicModels on their one.
  *
  * for more infos and examples, see ../README.md
  *
@@ -68,6 +72,13 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      * @var array|string|null|false
      */
     protected $_struct;
+
+    /**
+     * stack with defined child objects
+     *
+     * @var DynamicFormModel[]
+     */
+    protected $_objectProperties = [];
 
     /**
      * internal vars which are set while initialising the model from
@@ -137,6 +148,9 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     /**
      * we need a way to explicitly set the formName to control it independently of the struct
      * (e.g. if one create multiple models from the same struct)
+     * and to ensure we have correct formNames for all child objects (properties with type = object)
+     * we must (re)set their formNames to, otherwise we have a race condition if the formName for this object is set
+     * AFTER initialising its struct
      *
      * @param $name
      *
@@ -145,6 +159,39 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     public function setFormName($name)
     {
         $this->_formName = $name;
+        $this->setObjectPropertyFormNames();
+    }
+
+    /**
+     * (re)set the formName(s) for child objects in the internal objectProperties stack
+     *
+     * - if propertyName is given: formName is set only for the named object
+     * - else: formName is set for all existing objects in stack
+     *
+     * this method is called while initializing objectProperties
+     * AND each time self::setFormName() is called
+     *
+     * @see setFormName()
+     * @see initObjectProperty()
+     * @param null|string $propertyName
+     * @return void
+     * @throws \yii\base\InvalidConfigException
+     */
+    protected function setObjectPropertyFormNames($propertyName = null)
+    {
+        if (is_array($this->_objectProperties)) {
+            // just for one property object?
+            if (is_string($propertyName) && array_key_exists($propertyName, $this->_objectProperties)) {
+                $formName = $this->formName() . '[' . $propertyName . ']';
+                $this->_objectProperties[$propertyName]->setFormName($formName);
+            } else {
+                // else set formName for all defined objects
+                foreach ($this->_objectProperties as $name => $object) {
+                    $formName = $this->formName() . '[' . $name . ']';
+                    $object->setFormName($formName);
+                }
+            }
+        }
     }
 
     /**
@@ -233,66 +280,184 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     }
 
     /**
-     * init the dynamicModel properties and validation rules
+     * init the dynamicModel properties, input definitions and validation rules
      *
-     * @uses self::ensureProperty()
+     * @param array $properties
+     *
      */
     protected function initProperties(array $properties)
     {
         foreach ($properties as $name => $options) {
             // if we only get a property name, init as options struct with defaults as we
             // do not want to write redundant init code.
-            // in php the key name will be an int, but as in json the key can be also a string, we only check $options here.
+            // in php the key name will be an int, but as in json the key can be also a string,
+            // so we only check $options here.
             if (is_string($options)) {
                 $name = $options;
                 $options = [];
             }
-            // if we have property name with options
-            // we check and init the various possible options now
+            // if we have property name with options array
+            // we check and init the possible types and options
             if (is_string($name) && is_array($options)) {
-                if (isset($options[self::KEY_VALUE])) {
-                    $this->ensureProperty($name, $options[self::KEY_VALUE]);
-                } else {
-                    $this->ensureProperty($name);
+                // fist ensure we have a valid type
+                $this->ensurePropertyType($name, $options);
+                switch ($options[static::KEY_PROPERTY_TYPE]) {
+                    case static::PROPERTY_TYPE_OBJECT:
+                        $this->initObjectProperty($name, $options);
+                        break;
+                    default:
+                        $this->initAttributeProperty($name, $options);
+                        break;
                 }
-                if (isset($options[self::KEY_RULES])) {
-                    $this->ensurePropertyRules($name, $options[self::KEY_RULES]);
-                } else {
-                    $this->ensurePropertyRules($name);
-                }
-                if (isset($options[self::KEY_INPUT])) {
-                    $this->ensurePropertyInput($name, $options[self::KEY_INPUT]);
-                } else {
-                    $this->ensurePropertyInput($name);
-                }
-                if (isset($options[self::KEY_FIELD_SET])) {
-                    $this->addToFieldSet($name, $options[self::KEY_FIELD_SET]);
-                }
-                if (isset($options[self::KEY_LABEL])) {
-                    $this->setAttributeLabel($name, $options[self::KEY_LABEL]);
-                }
-                if (isset($options[self::KEY_HINT])) {
-                    $this->setAttributeHint($name, $options[self::KEY_HINT]);
-                }
+
             }
         }
     }
 
-    protected function addToFieldSet(string $name, string $set)
+    /**
+     * init property with type object
+     * - check that we have properties inside the object definition
+     * - inherit defined default rules and input options from this object
+     *   if not defined in child object itself
+     * - init propertyName in this object scope
+     * - createObject with type static::class and $this->$name as constructor values,
+     *   to init the attribute values within the new object
+     * - init the formName in the new object which is essential to be able to "identify"
+     *   the child object values after form submit
+     * - add the new object to the internal objectProperties stack
+     *
+     * @param $name
+     * @param array $options
+     * @return false|void
+     * @throws \yii\base\InvalidConfigException
+     */
+    protected function initObjectProperty($name, array $options)
     {
-        if (!array_key_exists($set, $this->_fieldSets)) {
-            $this->_fieldSets[$set] = [];
+
+        if (!isset($options[static::KEY_PROPERTIES])) {
+            \Yii::error('type object must have properties', __CLASS__);
+            return false;
         }
-        $this->_fieldSets[$set][] = $name;
+
+        // init inherit defined root options from parent if not defined in child object itself
+        foreach ([static::KEY_RULES, static::KEY_INPUT] as $inheritKey) {
+            if (isset($this->struct[$inheritKey]) && !isset($options[$inheritKey])) {
+                $options[$inheritKey] = $this->struct[$inheritKey];
+            }
+        }
+        // ensure property exists in this model
+        $this->ensureProperty($name);
+
+        // init childModel with $this->$name values as constructor values
+        // to set the attribute => value pairs in child object
+        /** @var DynamicFormModelInterface $childModel */
+        $childValues = !empty($this->$name) ? $this->$name : [];
+        $childModel = Yii::createObject(static::class, [$childValues]);
+        // be sure the options themselves are a valid struct
+        if ($childModel->validateStruct($options)) {
+            // if yes, init the options as struct in the childModel
+            $childModel->setStruct($options);
+            // add the childModel to the objectProperties stack
+            $this->_objectProperties[$name] = $childModel;
+            // and init formName of the object
+            $this->setObjectPropertyFormNames($name);
+        } else {
+            Yii::error($childModel->getStructErrors());
+            unset($childModel);
+        }
+    }
+
+    /**
+     * init a "simple" scalar attribute property
+     *
+     * @param $name
+     * @param $options
+     * @return void
+     */
+    protected function initAttributeProperty($name, $options)
+    {
+
+        if (isset($options[static::KEY_VALUE])) {
+            $this->ensureProperty($name, $options[static::KEY_VALUE]);
+        } else {
+            $this->ensureProperty($name);
+        }
+        if (isset($options[static::KEY_RULES])) {
+            $this->ensurePropertyRules($name, $options[static::KEY_RULES]);
+        } else {
+            $this->ensurePropertyRules($name);
+        }
+        if (isset($options[static::KEY_INPUT])) {
+            $this->ensurePropertyInput($name, $options[static::KEY_INPUT]);
+        } else {
+            $this->ensurePropertyInput($name);
+        }
+        if (isset($options[static::KEY_FIELD_SET])) {
+            $this->addToFieldSet($name, $options[static::KEY_FIELD_SET]);
+        }
+        if (isset($options[static::KEY_LABEL])) {
+            $this->setAttributeLabel($name, $options[static::KEY_LABEL]);
+        }
+        if (isset($options[static::KEY_HINT])) {
+            $this->setAttributeHint($name, $options[static::KEY_HINT]);
+        }
+    }
+
+    /**
+     * @param $name
+     * @param $options array reference!
+     * @return void
+     */
+    protected function ensurePropertyType ($name, array &$options)
+    {
+           if (!isset($options[static::KEY_PROPERTY_TYPE])) {
+               $options[static::KEY_PROPERTY_TYPE] = static::PROPERTY_TYPE_ATTRIBUTE;
+                return;
+           }
+           if (is_string($options[static::KEY_PROPERTY_TYPE])
+               && in_array($options[static::KEY_PROPERTY_TYPE], static::validPropertyTypes())) {
+               return;
+           }
+           \Yii::error('invalid property type defined in struct for: ' . $name, __METHOD__);
+    }
+
+    /**
+     * return a list of valid property types
+     *
+     * @return string[]
+     */
+    public static function validPropertyTypes()
+    {
+        return [
+            static::PROPERTY_TYPE_ATTRIBUTE,
+            static::PROPERTY_TYPE_OBJECT,
+        ];
+    }
+
+
+    /**
+     * add property $name to the fieldSet $setName
+     *
+     * @param string $name
+     * @param $setName
+     * @return void
+     */
+    protected function addToFieldSet(string $name, $setName)
+    {
+        if (!array_key_exists($setName, $this->_fieldSets)) {
+            $this->_fieldSets[$setName] = [];
+        }
+        $this->_fieldSets[$setName][] = $name;
     }
 
     /**
      * get the (optional) fieldset for given property name
      *
-     * set will be one of:
-     * - set defined whithin property struct
+     * fieldset will be one of:
+     * - fieldset defined within property struct
      * - defaultFieldSet of this model
      * - _hiddenFieldSet defined in this model
+     *
      *
      * @param string $name
      *
@@ -610,9 +775,14 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
         $fieldsets = [];
         foreach ($properties as $property => $value) {
             if (is_string($property)) {
-                $set = $this->getFieldSet($property) ?: $this->_hiddenFieldSet;
-                $fieldsets[$set][] = $this->getActiveFieldForProperty($form, $property);
-                #$inputs[] = $this->getActiveFieldForProperty($form, $property);
+                // if property is an object itself, get formFields from the object
+                if(array_key_exists($property, $this->_objectProperties)) {
+                    $fieldsets[$property][] = $this->_objectProperties[$property]->formFields($form);
+                } else {
+                    // else, get the input from the property
+                    $set = $this->getFieldSet($property) ?: $this->_hiddenFieldSet;
+                    $fieldsets[$set][] = $this->getActiveFieldForProperty($form, $property);
+                }
             }
         }
         $out = [];

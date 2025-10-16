@@ -240,4 +240,11 @@ interface DynamicFormModelInterface
      * default should be $this->toJson()
      */
     public function __toString();
+
+    /**
+     * return a list of valid property types
+     *
+     * @return string[]
+     */
+    public static function validPropertyTypes();
 }
