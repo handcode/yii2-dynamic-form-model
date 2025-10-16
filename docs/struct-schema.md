@@ -1,14 +1,10 @@
 # definition(s) for valid struct for `\handcode\dynamicFormModel\DynamicFormModel`
 
 - ### formName:
-  - scope: root level
-  - desc: formName of the model used in activeForms to namespace the properties of the dynamic model
-- ### fieldset: 
-  - desc: name of the form input group
-  - type: null|string
-  - scope: 
-    - at root the default for all properties without specific fieldset config
-    - as property config the group for the specific property
+  - **scope**: 
+    - root level
+  - **desc**: 
+    - formName of the model used in activeForms to namespace the properties of the dynamic model
 - ### properties
   - **scope**: 
     - root level
@@ -84,5 +80,9 @@
   - **syntax**:
       - array of valid validation rules WITHOUT the first param (the property name)
       - The property name will be appended dynamically in the rule while initializing the properties from struct
-
-
+- ### fieldset:
+    - **type**: null|string
+    - **scope**:
+        - at root the default for all properties without specific fieldset config
+        - as property config the group for the specific property
+    - **desc**: name of the form input group
