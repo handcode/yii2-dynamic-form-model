@@ -257,20 +257,20 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
         if (!is_array($this->struct)) {
             return false;
         }
-        if (isset($this->struct[self::KEY_NAME])) {
-            $this->_formName = $this->struct[self::KEY_NAME];
+        if (isset($this->struct[static::KEY_NAME])) {
+            $this->_formName = $this->struct[static::KEY_NAME];
         }
-        if (isset($this->struct[self::KEY_RULES])) {
-            $this->initDefaultRules($this->struct[self::KEY_RULES]);
+        if (isset($this->struct[static::KEY_RULES])) {
+            $this->initDefaultRules($this->struct[static::KEY_RULES]);
         }
-        if (isset($this->struct[self::KEY_INPUT])) {
-            $this->initDefaultInput($this->struct[self::KEY_INPUT]);
+        if (isset($this->struct[static::KEY_INPUT])) {
+            $this->initDefaultInput($this->struct[static::KEY_INPUT]);
         }
-        if (!empty($this->struct[self::KEY_FIELD_SET]) && is_string($this->struct[self::KEY_FIELD_SET])) {
-            $this->defaultFieldSet = $this->struct[self::KEY_FIELD_SET];
+        if (!empty($this->struct[static::KEY_FIELD_SET]) && is_string($this->struct[static::KEY_FIELD_SET])) {
+            $this->defaultFieldSet = $this->struct[static::KEY_FIELD_SET];
         }
-        if (isset($this->struct[self::KEY_PROPERTIES])) {
-            $this->initProperties($this->struct[self::KEY_PROPERTIES]);
+        if (isset($this->struct[static::KEY_PROPERTIES])) {
+            $this->initProperties($this->struct[static::KEY_PROPERTIES]);
         } else {
             // should constructor attributes used as fallback?
             if ($this->useConstructorAttributes && !empty($this->getAttributes())) {
@@ -475,6 +475,12 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
         return $this->defaultFieldSet ?: $this->_hiddenFieldSet;
     }
 
+    /**
+     * ensure we have a valid default input definition
+     *
+     * @param array|string $input
+     * @return void
+     */
     protected function initDefaultInput(array|string $input)
     {
         if (is_array($input)) {
@@ -487,7 +493,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
 
     /**
      * set the default Rules for this model that are used for all properties which have no own rule
-     * defined in self::struct
+     * defined in static::struct
      *
      * - The given rules must be an array of rules or a string which can be decoded as Json
      * - The resulting array should be an array of valid validation rules WITHOUT the first param (the property name)
@@ -572,7 +578,6 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
                 }
             }
         }
-        #Yii::debug($this->getValidators());
     }
 
     /**
@@ -588,17 +593,17 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     {
 
         $inputConfig = [
-            self::KEY_INPUT_CALLBACK => null,
-            self::KEY_INPUT_WIDGET => null,
-            self::KEY_INPUT_TYPE => null,
-            self::KEY_INPUT_OPTIONS => [],
-            self::KEY_INPUT_LIST_ITEMS => null,
-            self::KEY_INPUT_LIST_ITEMS_CALLBACK => null,
+            static::KEY_INPUT_CALLBACK => null,
+            static::KEY_INPUT_WIDGET => null,
+            static::KEY_INPUT_TYPE => null,
+            static::KEY_INPUT_OPTIONS => [],
+            static::KEY_INPUT_LIST_ITEMS => null,
+            static::KEY_INPUT_LIST_ITEMS_CALLBACK => null,
         ];
         $input = $input ?: $this->getDefaultInput();
         // if we get only one string as input config, just use it as input type.
         if (is_string($input)) {
-            $inputConfig[self::KEY_INPUT_TYPE] = $input;
+            $inputConfig[static::KEY_INPUT_TYPE] = $input;
             $this->_propertyInputs[$name] = $inputConfig;
             return;
         }
@@ -609,71 +614,71 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
 
 
             // -> options as array?
-            if (array_key_exists(self::KEY_INPUT_OPTIONS, $input)
-                && is_array($input[self::KEY_INPUT_OPTIONS])) {
+            if (array_key_exists(static::KEY_INPUT_OPTIONS, $input)
+                && is_array($input[static::KEY_INPUT_OPTIONS])) {
 
-                $this->assignToAndUnsetFrom(self::KEY_INPUT_OPTIONS, $input, $inputConfig);
+                $this->assignToAndUnsetFrom(static::KEY_INPUT_OPTIONS, $input, $inputConfig);
 
             }
             // -> callback for the input?
-            if (array_key_exists(self::KEY_INPUT_CALLBACK, $input)
-                && !empty($input[self::KEY_INPUT_CALLBACK])
-                && is_callable($input[self::KEY_INPUT_CALLBACK])
+            if (array_key_exists(static::KEY_INPUT_CALLBACK, $input)
+                && !empty($input[static::KEY_INPUT_CALLBACK])
+                && is_callable($input[static::KEY_INPUT_CALLBACK])
             ) {
-                $this->assignToAndUnsetFrom(self::KEY_INPUT_CALLBACK, $input, $inputConfig);
+                $this->assignToAndUnsetFrom(static::KEY_INPUT_CALLBACK, $input, $inputConfig);
 
             }
             // -> widget class name as string?
-            if (array_key_exists(self::KEY_INPUT_WIDGET, $input)
-                && is_string($input[self::KEY_INPUT_WIDGET])) {
+            if (array_key_exists(static::KEY_INPUT_WIDGET, $input)
+                && is_string($input[static::KEY_INPUT_WIDGET])) {
 
-                $this->assignToAndUnsetFrom(self::KEY_INPUT_WIDGET, $input, $inputConfig);
+                $this->assignToAndUnsetFrom(static::KEY_INPUT_WIDGET, $input, $inputConfig);
             }
             // -> no widget but type as string?
-            if (empty($inputConfig[self::KEY_INPUT_WIDGET])
-                && array_key_exists(self::KEY_INPUT_TYPE, $input)
-                && is_string($input[self::KEY_INPUT_TYPE])) {
+            if (empty($inputConfig[static::KEY_INPUT_WIDGET])
+                && array_key_exists(static::KEY_INPUT_TYPE, $input)
+                && is_string($input[static::KEY_INPUT_TYPE])) {
 
-                $this->assignToAndUnsetFrom(self::KEY_INPUT_TYPE, $input, $inputConfig);
+                $this->assignToAndUnsetFrom(static::KEY_INPUT_TYPE, $input, $inputConfig);
 
             }
             // -> list itemsCallback as callable? if yes, assign and init items from callable
-            if (array_key_exists(self::KEY_INPUT_LIST_ITEMS_CALLBACK, $input)
-                && !empty($input[self::KEY_INPUT_LIST_ITEMS_CALLBACK])
-                && is_callable($input[self::KEY_INPUT_LIST_ITEMS_CALLBACK])) {
+            if (array_key_exists(static::KEY_INPUT_LIST_ITEMS_CALLBACK, $input)
+                && !empty($input[static::KEY_INPUT_LIST_ITEMS_CALLBACK])
+                && is_callable($input[static::KEY_INPUT_LIST_ITEMS_CALLBACK])) {
 
-                $this->assignToAndUnsetFrom(self::KEY_INPUT_LIST_ITEMS_CALLBACK, $input, $inputConfig);
-                $inputConfig[self::KEY_INPUT_LIST_ITEMS] = call_user_func($inputConfig[self::KEY_INPUT_LIST_ITEMS_CALLBACK]);
+                $this->assignToAndUnsetFrom(static::KEY_INPUT_LIST_ITEMS_CALLBACK, $input, $inputConfig);
+                $inputConfig[static::KEY_INPUT_LIST_ITEMS] = call_user_func($inputConfig[static::KEY_INPUT_LIST_ITEMS_CALLBACK]);
 
             }
             // -> no list item callback but list items as an array?
-            if (empty($inputConfig[self::KEY_INPUT_LIST_ITEMS_CALLBACK])
-                && array_key_exists(self::KEY_INPUT_LIST_ITEMS, $input)
-                && is_array($input[self::KEY_INPUT_LIST_ITEMS])) {
+            if (empty($inputConfig[static::KEY_INPUT_LIST_ITEMS_CALLBACK])
+                && array_key_exists(static::KEY_INPUT_LIST_ITEMS, $input)
+                && is_array($input[static::KEY_INPUT_LIST_ITEMS])) {
 
-                $this->assignToAndUnsetFrom(self::KEY_INPUT_LIST_ITEMS, $input, $inputConfig);
+                $this->assignToAndUnsetFrom(static::KEY_INPUT_LIST_ITEMS, $input, $inputConfig);
 
             }
             // still no items but itemValues as an array that should be mapped as key->values?
-            if (empty($inputConfig[self::KEY_INPUT_LIST_ITEMS])
-                && array_key_exists(self::KEY_INPUT_LIST_ITEM_VALUES, $input)
-                && is_array($input[self::KEY_INPUT_LIST_ITEM_VALUES])) {
-                $inputConfig[self::KEY_INPUT_LIST_ITEMS] = array_combine($input[self::KEY_INPUT_LIST_ITEM_VALUES],$input[self::KEY_INPUT_LIST_ITEM_VALUES]);
-                $this->assignToAndUnsetFrom(self::KEY_INPUT_LIST_ITEM_VALUES, $input, $inputConfig);
+            if (empty($inputConfig[static::KEY_INPUT_LIST_ITEMS])
+                && array_key_exists(static::KEY_INPUT_LIST_ITEM_VALUES, $input)
+                && is_array($input[static::KEY_INPUT_LIST_ITEM_VALUES])) {
+                $inputConfig[static::KEY_INPUT_LIST_ITEMS] = array_combine($input[static::KEY_INPUT_LIST_ITEM_VALUES],$input[static::KEY_INPUT_LIST_ITEM_VALUES]);
+                $this->assignToAndUnsetFrom(static::KEY_INPUT_LIST_ITEM_VALUES, $input, $inputConfig);
             }
             // -> if still no callback, type or widget defined for this input, but we still have an "array"
             // we use "the first array item as type", like yii do with className config in various places.
-            if (empty($inputConfig[self::KEY_INPUT_CALLBACK])
-                && empty($inputConfig[self::KEY_INPUT_WIDGET])
-                && empty($inputConfig[self::KEY_INPUT_TYPE])
+            if (empty($inputConfig[static::KEY_INPUT_CALLBACK])
+                && empty($inputConfig[static::KEY_INPUT_WIDGET])
+                && empty($inputConfig[static::KEY_INPUT_TYPE])
                 && is_array($input)) {
 
-                    $inputConfig[self::KEY_INPUT_TYPE] = array_shift($input);
+                    $inputConfig[static::KEY_INPUT_TYPE] = array_shift($input);
             }
             // -> if still no options for the input are defined, but we still have an "array"
             // we use this array as options.
-            if (empty($inputConfig[self::KEY_INPUT_OPTIONS]) && is_array($input)) {
-                $inputConfig[self::KEY_INPUT_OPTIONS] = $input;
+            if (empty($inputConfig[static::KEY_INPUT_OPTIONS]) && is_array($input)) {
+                $inputConfig[static::KEY_INPUT_OPTIONS] = $input;
             }
 
         }
@@ -696,18 +701,19 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
 
     /**
      * ensure that the given $name exists as properties within this dynamicModel
-     * - if the property already exist, nothing is done
+     * - if the property already exist, and $overwrite == false, nothing is done
+     * - if $overwrite == true, the value will be set
      * - else, the property will be defined with given value
-     * - in all cases self::ensureStructProperty is called
+     * - in all cases static::ensureStructProperty is called
      *
      * @param string $name
      * @param null $value
-     *
+     * @param bool $overwrite
      * @return void
      */
-    protected function ensureProperty(string $name, $value = null)
+    protected function ensureProperty(string $name, $value = null, $overwrite = false)
     {
-        if (!$this->hasAttribute($name)) {
+        if (!$this->hasAttribute($name) || $overwrite) {
             $this->defineAttribute($name, $value);
         }
         $this->ensureStructProperty($name);
@@ -818,44 +824,44 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
             $inputConfig = $this->_propertyInputs[$property];
 
             // callback which provide the whole form input?
-            if (!empty($inputConfig[self::KEY_INPUT_CALLBACK])) {
+            if (!empty($inputConfig[static::KEY_INPUT_CALLBACK])) {
                 return call_user_func(
-                    $inputConfig[self::KEY_INPUT_CALLBACK],
+                    $inputConfig[static::KEY_INPUT_CALLBACK],
                     $form,
                     $this,
                     $property,
-                    $inputConfig[self::KEY_INPUT_OPTIONS]
+                    $inputConfig[static::KEY_INPUT_OPTIONS]
                 );
             }
 
             // should an inputWidget initialized?
-            if (!empty($inputConfig[self::KEY_INPUT_WIDGET])) {
+            if (!empty($inputConfig[static::KEY_INPUT_WIDGET])) {
                 return $activeField->widget(
-                    $inputConfig[self::KEY_INPUT_WIDGET],
-                    $inputConfig[self::KEY_INPUT_OPTIONS]
+                    $inputConfig[static::KEY_INPUT_WIDGET],
+                    $inputConfig[static::KEY_INPUT_OPTIONS]
                 );
             }
 
             // check if we have a valid ActiveField methodName as type, if yes we will call this method
-            if (is_string($inputConfig[self::KEY_INPUT_TYPE]) && $activeField->hasMethod(
-                    $inputConfig[self::KEY_INPUT_TYPE]
+            if (is_string($inputConfig[static::KEY_INPUT_TYPE]) && $activeField->hasMethod(
+                    $inputConfig[static::KEY_INPUT_TYPE]
                 )) {
-                $inputMethodName = $inputConfig[self::KEY_INPUT_TYPE];
+                $inputMethodName = $inputConfig[static::KEY_INPUT_TYPE];
                 // if we get items, it "seems" that we should set items as first param as for dropDownList(), checkboxList(),....
-                if (!empty($inputConfig[self::KEY_INPUT_LIST_ITEMS])) {
+                if (!empty($inputConfig[static::KEY_INPUT_LIST_ITEMS])) {
                     return $activeField->{$inputMethodName}(
-                        $inputConfig[self::KEY_INPUT_LIST_ITEMS],
-                        $inputConfig[self::KEY_INPUT_OPTIONS]
+                        $inputConfig[static::KEY_INPUT_LIST_ITEMS],
+                        $inputConfig[static::KEY_INPUT_OPTIONS]
                     );
                 } else {
                     // without items, just call the method with given options
-                    return $activeField->{$inputMethodName}($inputConfig[self::KEY_INPUT_OPTIONS]);
+                    return $activeField->{$inputMethodName}($inputConfig[static::KEY_INPUT_OPTIONS]);
                 }
             }
             // otherwise, initialize a "normal" ActiveField input with the given type as option.
             return $activeField->input(
-                $inputConfig[self::KEY_INPUT_TYPE],
-                $inputConfig[self::KEY_INPUT_OPTIONS]
+                $inputConfig[static::KEY_INPUT_TYPE],
+                $inputConfig[static::KEY_INPUT_OPTIONS]
             );
         }
 
@@ -925,15 +931,19 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     }
 
     /**
+     * create a validation model of type self::structValidationModelClass with given struct
+     * if validation has errors, add these to this->structErrors
+     *
      * @param array|string|null $struct
      * @return bool
+     * @throws InvalidConfigException
      */
     public function validateStruct(array|string $struct = null)
     {
         $struct = $struct ?: $this->getStruct();
-        $validationModel = new DynamicFormModelStruct($struct);
+        $validationModel = Yii::createObject($this->structValidationModelClass, [$struct]);
         if (! $validationModel->validate()) {
-            $this->_structErrors = $validationModel>$this->getErrors();
+            $this->_structErrors = $validationModel->getErrors();
         }
         return empty($this->_structErrors);
     }
