@@ -119,14 +119,18 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      * otherwise the value from parent::formName()
      *
      * @return string
-     * @throws \yii\base\InvalidConfigException
      */
     public function formName()
     {
         if (!empty($this->_formName)) {
             return $this->_formName;
         }
-        $this->_formName = parent::formName() . self::$id;
+        try {
+            $this->_formName = parent::formName() . self::$id;
+        } catch (InvalidConfigException $e) {
+            Yii::warning("something went wrong while setting formName, fallback to basename of the called classFqdn");
+            $this->_formName = basename(str_replace('\\', '/', static::class)) . self::$id;
+        }
         return $this->_formName;
     }
 
