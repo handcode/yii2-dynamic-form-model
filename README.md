@@ -69,7 +69,7 @@ are automatically set accordingly.
 To reflect the structure also in the HTML form while rendering the formFields, 
 formFields of nested objects are encapsulated in (nested) fieldsets.
 
-See the `nested struct example` below.
+See the [`nested struct example`](#nested-struct-example) below.
 
 ## config struct
 
@@ -82,7 +82,7 @@ The struct is an array (or a json string that can be encoded to an array) with t
 - the `properties` can be:
   - string that simply define the property name
   - array where the key is the property name and the value is an array of configOptions for the property
-  - if `type` of the 
+  - if `type` is _'object'_ a nested config struct definition is expected
 - `fieldSet`: when defined the input for all properties that have NO self fieldSet defined will be rendered within a 
    filedSet Tag with given name as set-legend. When not defined these inputs will not be renderd in any fieldSets
 - property options can be:
