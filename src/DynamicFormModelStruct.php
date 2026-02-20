@@ -1,12 +1,13 @@
 <?php
+
 /**
  * @author: Jens Giessmann <jg@handcode.de>
+ *
  * @copyright: 2025, Jens Giessmann
  */
 
 namespace handcode\dynamicFormModel;
 
-use Yii;
 use yii\base\DynamicModel;
 use yii\base\InvalidConfigException;
 use yii\helpers\Json;
@@ -17,7 +18,6 @@ use yii\helpers\Json;
  */
 class DynamicFormModelStruct extends DynamicModel
 {
-
     /**
      * should be false if struct must json serializable as we can not "convert" closures in jsonString
      *
@@ -50,7 +50,7 @@ class DynamicFormModelStruct extends DynamicModel
                 if ($encodedAttributes) {
                     $attributes = $encodedAttributes;
                 }
-            } catch(\Exception) {
+            } catch (\Exception) {
                 \Yii::error('invalid json provided as struct', __METHOD__);
             }
         }
@@ -80,6 +80,7 @@ class DynamicFormModelStruct extends DynamicModel
         if ($this->hasAttribute($this->dynamicFormModelClass::KEY_FIELD_SET)) {
             $rules[] = [[$this->dynamicFormModelClass::KEY_FIELD_SET], 'validateStructFieldset'];
         }
+
         return $rules;
     }
 
@@ -89,11 +90,12 @@ class DynamicFormModelStruct extends DynamicModel
      * @param $attribute
      * @param $params
      * @param $validator
+     *
      * @return true|void
      */
     public function validateStructProperties($attribute, $params, $validator)
     {
-        $attributeValue = $this->$attribute;
+        $attributeValue = $this->{$attribute};
         // if empty just return as anything here is optional
         if (empty($attributeValue)) {
             return true;
@@ -108,65 +110,73 @@ class DynamicFormModelStruct extends DynamicModel
         if (is_array($attributeValue)) {
             foreach ($attributeValue as $key => $value) {
                 // if value is string, this is used as property name and must be a valid php var name
-                if (is_string($value) && $this->validateVarname($value, [$attribute, (string)$value])) {
+                if (is_string($value) && $this->validateVarname($value, [$attribute, (string) $value])) {
                     continue;
                 }
                 // else: check the struct of the array and it's children
                 if (is_array($value)) {
                     // if we got an array, the key is the property name and therefor must be a valid php var name
-                    $this->validateVarname($key, [$attribute, (string)$key]);
+                    $this->validateVarname($key, [$attribute, (string) $key]);
 
                     foreach ($value as $optionKey => $optionValue) {
                         // validate property type and if set to object the object values
                         if ($optionKey === $this->dynamicFormModelClass::KEY_PROPERTY_TYPE) {
-                            $this->validatePropertyTypeValue($optionValue,  [$attribute, $key, $optionKey]);
+                            $this->validatePropertyTypeValue($optionValue, [$attribute, $key, $optionKey]);
                             if ($optionValue === $this->dynamicFormModelClass::PROPERTY_TYPE_OBJECT) {
                                 // here we MUST use the $value array from parent foreach and return (break)
                                 // from this loop as object validation should validate all other
                                 // option values itself.
-                                $this->validatePropertyTypeObject($value,  [$attribute, $key]);
+                                $this->validatePropertyTypeObject($value, [$attribute, $key]);
+
                                 break;
                             }
+
                             continue;
                         }
                         // validate property input values
                         if ($optionKey === $this->dynamicFormModelClass::KEY_INPUT) {
-                            $this->validateInputValue($optionValue,  [$attribute, $key, $optionKey]);
+                            $this->validateInputValue($optionValue, [$attribute, $key, $optionKey]);
+
                             continue;
                         }
                         // validate property rules values
                         if ($optionKey === $this->dynamicFormModelClass::KEY_RULES) {
-                            $this->validateRulesValue($optionValue,  [$attribute, $key, $optionKey]);
+                            $this->validateRulesValue($optionValue, [$attribute, $key, $optionKey]);
+
                             continue;
                         }
                         // validate property fieldset value
                         if ($optionKey === $this->dynamicFormModelClass::KEY_FIELD_SET) {
                             $this->validateFieldsetValue($optionValue, [$attribute, $key, $optionKey]);
+
                             continue;
                         }
                         // validate property hint value
                         if ($optionKey === $this->dynamicFormModelClass::KEY_HINT) {
                             $this->validatePropertyHintValue($optionValue, [$attribute, $key, $optionKey]);
+
                             continue;
                         }
                         // validate property label value
                         if ($optionKey === $this->dynamicFormModelClass::KEY_LABEL) {
                             $this->validatePropertyLabelValue($optionValue, [$attribute, $key, $optionKey]);
+
                             continue;
                         }
                         // validate property default value
                         if ($optionKey === $this->dynamicFormModelClass::KEY_VALUE) {
                             $this->validatePropertyDefaultValue($optionValue, [$attribute, $key, $optionKey]);
+
                             continue;
                         }
                         // strict validation here?
                         if (!$this->allowUndefined) {
-                            $this->addError([$attribute, (string)$key], 'unknown option: ' . (string)$optionKey);
+                            $this->addError([$attribute, (string) $key], 'unknown option: ' . (string) $optionKey);
                         }
                     }
-
                 }
             }
+
             return;
         }
 
@@ -179,12 +189,10 @@ class DynamicFormModelStruct extends DynamicModel
      * @param $attribute
      * @param $params
      * @param $validator
-     * @return void
      */
     public function validateStructInput($attribute, $params, $validator)
     {
-        $this->validateInputValue($this->$attribute, $attribute);
-
+        $this->validateInputValue($this->{$attribute}, $attribute);
     }
 
     /**
@@ -193,11 +201,10 @@ class DynamicFormModelStruct extends DynamicModel
      * @param $attribute
      * @param $params
      * @param $validator
-     * @return void
      */
     public function validateStructRules($attribute, $params, $validator)
     {
-        $this->validateRulesValue($this->$attribute, $attribute);
+        $this->validateRulesValue($this->{$attribute}, $attribute);
     }
 
     /**
@@ -206,11 +213,10 @@ class DynamicFormModelStruct extends DynamicModel
      * @param $attribute
      * @param $params
      * @param $validator
-     * @return void
      */
     public function validateStructFieldset($attribute, $params, $validator)
     {
-        $this->validateFieldsetValue($this->$attribute, $attribute);
+        $this->validateFieldsetValue($this->{$attribute}, $attribute);
     }
 
     /**
@@ -219,11 +225,10 @@ class DynamicFormModelStruct extends DynamicModel
      * @param $attribute
      * @param $params
      * @param $validator
-     * @return void
      */
     public function validateStructFormname($attribute, $params, $validator)
     {
-        if (! $this->emptyOrString($this->$attribute)) {
+        if (!$this->emptyOrString($this->{$attribute})) {
             $this->addError($attribute, 'type of formName must be: null or string');
         }
     }
@@ -233,7 +238,6 @@ class DynamicFormModelStruct extends DynamicModel
      *
      * @param $value
      * @param $structPath
-     * @return void
      */
     protected function validatePropertyTypeValue($value, $structPath)
     {
@@ -247,8 +251,8 @@ class DynamicFormModelStruct extends DynamicModel
 
     protected function validatePropertyTypeObject(array $struct, $structPath)
     {
-        $validationModel = Yii::createObject(static::class, [$struct]);
-        if (! $validationModel->validate()) {
+        $validationModel = \Yii::createObject(static::class, [$struct]);
+        if (!$validationModel->validate()) {
             if (is_array($validationModel->getErrors())) {
                 foreach ($validationModel->getErrors() as $path => $errors) {
                     $ePath = $structPath;
@@ -261,15 +265,15 @@ class DynamicFormModelStruct extends DynamicModel
                 $this->addError($structPath, 'undefined error while validating property of type object');
             }
         }
+
         return empty($validationModel->getErrors());
     }
 
     /**
      * validate value for one 'input' key
      *
-     * @param $value
-     * @param string|array $structPath
-     * @return void
+     * @param              $value
+     * @param array|string $structPath
      */
     protected function validateInputValue($value, $structPath)
     {
@@ -284,6 +288,7 @@ class DynamicFormModelStruct extends DynamicModel
                     || $optKey === $this->dynamicFormModelClass::KEY_INPUT_LIST_ITEMS_CALLBACK
                 ) {
                     $this->validateCallbackValue($optValue, $optPath);
+
                     continue;
                 }
                 // check options that must be arrays
@@ -294,6 +299,7 @@ class DynamicFormModelStruct extends DynamicModel
                     if (!is_array($optValue)) {
                         $this->addError($optPath, 'type of input.' . $optKey . ' must be an array');
                     }
+
                     continue;
                 }
                 // check string options
@@ -303,19 +309,18 @@ class DynamicFormModelStruct extends DynamicModel
                     }
                 }
             }
+
             return;
         }
 
         $this->addError($structPath, 'type of input must be: null, string or array');
-
     }
 
     /**
      * validate value for one 'rules' key
      *
-     * @param $value
-     * @param string|array $structPath
-     * @return void
+     * @param              $value
+     * @param array|string $structPath
      */
     public function validateRulesValue($value, $structPath)
     {
@@ -332,9 +337,8 @@ class DynamicFormModelStruct extends DynamicModel
     /**
      * validate the value for a fieldset key
      *
-     * @param mixed $value
-     * @param string|array $structPath
-     * @return void
+     * @param mixed        $value
+     * @param array|string $structPath
      */
     protected function validateFieldsetValue($value, $structPath)
     {
@@ -346,9 +350,8 @@ class DynamicFormModelStruct extends DynamicModel
     /**
      * validate the value for a property.label key
      *
-     * @param mixed $value
-     * @param string|array $structPath
-     * @return void
+     * @param mixed        $value
+     * @param array|string $structPath
      */
     protected function validatePropertyLabelValue($value, $structPath)
     {
@@ -360,9 +363,8 @@ class DynamicFormModelStruct extends DynamicModel
     /**
      * validate the value for a property.hint key
      *
-     * @param mixed $value
-     * @param string|array $structPath
-     * @return void
+     * @param mixed        $value
+     * @param array|string $structPath
      */
     protected function validatePropertyHintValue($value, $structPath)
     {
@@ -381,8 +383,9 @@ class DynamicFormModelStruct extends DynamicModel
     /**
      * validate if given value is a valid php var name
      *
-     * @param mixed $value
-     * @param string|array $structPath
+     * @param mixed        $value
+     * @param array|string $structPath
+     *
      * @return bool
      */
     protected function validateVarname($value, $structPath)
@@ -390,22 +393,22 @@ class DynamicFormModelStruct extends DynamicModel
         if (is_string($value) && preg_match('#^[a-zA-Z_\x80-\xff][a-zA-Z0-9_\x80-\xff]*$#', $value)) {
             return true;
         }
-        $this->addError($structPath, "name must be valid php variable name");
+        $this->addError($structPath, 'name must be valid php variable name');
+
         return false;
     }
 
     protected function validateCallbackValue($value, $structPath)
     {
-
         // allow closures only if self::allowClosures == true
         if (!$this->allowClosures && $value instanceof \Closure) {
-            $this->addError($structPath, "closure callback values are not allowed in this struct");
+            $this->addError($structPath, 'closure callback values are not allowed in this struct');
         }
 
         // let's php itself check if the value can be used in call_user_func
         // https://www.php.net/manual/de/function.is-callable.php
         if (!is_callable($value)) {
-            $this->addError($structPath, "callback value must be a callable");
+            $this->addError($structPath, 'callback value must be a callable');
         }
     }
 
@@ -414,6 +417,7 @@ class DynamicFormModelStruct extends DynamicModel
      * can be used for simple empty || string checks
      *
      * @param $value
+     *
      * @return bool
      */
     protected function emptyOrString($value)
@@ -421,13 +425,13 @@ class DynamicFormModelStruct extends DynamicModel
         if (empty($value) || is_string($value)) {
             return true;
         }
+
         return false;
     }
 
     /**
-     * @param string|array $attribute **overwrite parent**: if array we build a dot separated string from the given path values
-     * @param string $error
-     * @return void
+     * @param array|string $attribute **overwrite parent**: if array we build a dot separated string from the given path values
+     * @param string       $error
      */
     public function addError($attribute, $error = '')
     {
@@ -439,6 +443,7 @@ class DynamicFormModelStruct extends DynamicModel
      * generate string from given path array that is used as key for errors
      *
      * @param array|string $in
+     *
      * @return string
      */
     protected function buildErrorNameFromStructPath($in)
@@ -446,6 +451,7 @@ class DynamicFormModelStruct extends DynamicModel
         if (is_array($in)) {
             return implode('.', $in);
         }
+
         return $in;
     }
 
@@ -454,6 +460,7 @@ class DynamicFormModelStruct extends DynamicModel
      *
      * @param $name
      * @param $path
+     *
      * @return mixed|string[]
      */
     protected static function pathAdd($name, $path)
@@ -462,6 +469,7 @@ class DynamicFormModelStruct extends DynamicModel
             $path = [$path];
         }
         $path[] = $name;
+
         return $path;
     }
 }

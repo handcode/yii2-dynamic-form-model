@@ -1,6 +1,8 @@
 <?php
+
 /**
  * @author: Jens Giessmann <jg@handcode.de>
+ *
  * @copyright: 2025, Jens Giessmann
  */
 
@@ -13,6 +15,7 @@ use yii\base\InvalidConfigException;
 use yii\helpers\Html;
 use yii\helpers\Inflector;
 use yii\helpers\Json;
+use yii\widgets\ActiveField;
 use yii\widgets\ActiveForm;
 
 /**
@@ -28,14 +31,12 @@ use yii\widgets\ActiveForm;
  *
  * for more infos and examples, see ../README.md
  *
- * @property null|string|array $struct
- * @property-read array $defaultRules
- * @property-read array|mixed|string[] $defaultInput
+ * @property null|array|string    $struct
+ * @property array                $defaultRules
+ * @property array|mixed|string[] $defaultInput
  */
-
-class DynamicFormModel extends DynamicModel implements JsonSerializable, DynamicFormModelInterface
+class DynamicFormModel extends DynamicModel implements \JsonSerializable, DynamicFormModelInterface
 {
-
     /**
      * if true, and struct->properties is empty, the properties which are set via model constructor are used
      *
@@ -64,12 +65,12 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      *
      * @var int
      */
-    static protected $id = 0;
+    protected static $id = 0;
 
     /**
      * false indicate that the struct is not set via self::setStruct() yet
      *
-     * @var array|string|null|false
+     * @var null|array|false|string
      */
     protected $_struct;
 
@@ -100,14 +101,15 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      * overload the constructor of the base class so attributes can be provided as
      * json string in addition to array as in parent
      *
-     * @inheritDoc
+     * {@inheritDoc}
+     *
      * @param array|string $attributes
-     * @param $config
+     * @param              $config
      */
     public function __construct(array|string $attributes = [], $config = [])
     {
-        if (static::jsonValidate($attributes) ) {
-            $attributes = \yii\helpers\Json::decode($attributes) ?: [];
+        if (static::jsonValidate($attributes)) {
+            $attributes = Json::decode($attributes) ?: [];
         }
         parent::__construct($attributes, $config);
     }
@@ -115,14 +117,12 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     /**
      * just increment static counter used for dynamic formName default
      *
-     * @inheritDoc
-     * @return void
+     * {@inheritDoc}
      */
     public function init()
     {
         parent::init();
-        self::$id++;
-
+        ++self::$id;
     }
 
     /**
@@ -136,12 +136,14 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
         if (!empty($this->_formName)) {
             return $this->_formName;
         }
+
         try {
             $this->_formName = parent::formName() . self::$id;
         } catch (InvalidConfigException $e) {
-            Yii::warning("something went wrong while setting formName, fallback to basename of the called classFqdn");
+            \Yii::warning('something went wrong while setting formName, fallback to basename of the called classFqdn');
             $this->_formName = basename(str_replace('\\', '/', static::class)) . self::$id;
         }
+
         return $this->_formName;
     }
 
@@ -153,8 +155,6 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      * AFTER initialising its struct
      *
      * @param $name
-     *
-     * @return void
      */
     public function setFormName($name)
     {
@@ -173,9 +173,10 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      *
      * @see setFormName()
      * @see initObjectProperty()
+     *
      * @param null|string $propertyName
-     * @return void
-     * @throws \yii\base\InvalidConfigException
+     *
+     * @throws InvalidConfigException
      */
     protected function setObjectPropertyFormNames($propertyName = null)
     {
@@ -202,18 +203,20 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     public function setStruct(array|string $struct)
     {
         try {
-           $this->_struct = $this->structToArray($struct);
-        } catch(\Exception) {
-             \Yii::error('invalid json provided as struct', __METHOD__);
+            $this->_struct = $this->structToArray($struct);
+        } catch (\Exception) {
+            \Yii::error('invalid json provided as struct', __METHOD__);
+
             return false;
         }
+
         return $this->initFromStruct();
     }
 
     /**
      * return the defined struct for this model
      *
-     * @return array|string|null
+     * @return null|array|string
      */
     public function getStruct()
     {
@@ -226,7 +229,8 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      * - a json string that can be decoded to the struct array
      *
      * @param array|string $struct
-     * @return array|null struct array or null if string is not valid json
+     *
+     * @return null|array struct array or null if string is not valid json
      */
     public function structToArray(array|string $struct)
     {
@@ -239,11 +243,13 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
                 if ($encodedStruct) {
                     return $encodedStruct;
                 }
-            } catch(\Exception) {
+            } catch (\Exception) {
                 \Yii::error('invalid json provided as struct', __METHOD__);
+
                 return null;
             }
         }
+
         return null;
     }
 
@@ -283,7 +289,6 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      * init the dynamicModel properties, input definitions and validation rules
      *
      * @param array $properties
-     *
      */
     protected function initProperties(array $properties)
     {
@@ -301,15 +306,18 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
             if (is_string($name) && is_array($options)) {
                 // fist ensure we have a valid type
                 $this->ensurePropertyType($name, $options);
+
                 switch ($options[static::KEY_PROPERTY_TYPE]) {
                     case static::PROPERTY_TYPE_OBJECT:
                         $this->initObjectProperty($name, $options);
+
                         break;
+
                     default:
                         $this->initAttributeProperty($name, $options);
+
                         break;
                 }
-
             }
         }
     }
@@ -326,16 +334,18 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      *   the child object values after form submit
      * - add the new object to the internal objectProperties stack
      *
-     * @param $name
+     * @param       $name
      * @param array $options
+     *
      * @return false|void
-     * @throws \yii\base\InvalidConfigException
+     *
+     * @throws InvalidConfigException
      */
     protected function initObjectProperty($name, array $options)
     {
-
         if (!isset($options[static::KEY_PROPERTIES])) {
             \Yii::error('type object must have properties', __CLASS__);
+
             return false;
         }
 
@@ -351,8 +361,8 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
         // init childModel with $this->$name values as constructor values
         // to set the attribute => value pairs in child object
         /** @var DynamicFormModelInterface $childModel */
-        $childValues = !empty($this->$name) ? $this->$name : [];
-        $childModel = Yii::createObject(static::class, [$childValues]);
+        $childValues = !empty($this->{$name}) ? $this->{$name} : [];
+        $childModel = \Yii::createObject(static::class, [$childValues]);
         // be sure the options themselves are a valid struct
         if ($childModel->validateStruct($options)) {
             // if yes, init the options as struct in the childModel
@@ -362,7 +372,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
             // and init formName of the object
             $this->setObjectPropertyFormNames($name);
         } else {
-            Yii::error($childModel->getStructErrors());
+            \Yii::error($childModel->getStructErrors());
             unset($childModel);
         }
     }
@@ -372,11 +382,9 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      *
      * @param $name
      * @param $options
-     * @return void
      */
     protected function initAttributeProperty($name, $options)
     {
-
         if (isset($options[static::KEY_VALUE])) {
             $this->ensureProperty($name, $options[static::KEY_VALUE]);
         } else {
@@ -406,19 +414,19 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     /**
      * @param $name
      * @param $options array reference!
-     * @return void
      */
-    protected function ensurePropertyType ($name, array &$options)
+    protected function ensurePropertyType($name, array &$options)
     {
-           if (!isset($options[static::KEY_PROPERTY_TYPE])) {
-               $options[static::KEY_PROPERTY_TYPE] = static::PROPERTY_TYPE_ATTRIBUTE;
-                return;
-           }
-           if (is_string($options[static::KEY_PROPERTY_TYPE])
-               && in_array($options[static::KEY_PROPERTY_TYPE], static::validPropertyTypes())) {
-               return;
-           }
-           \Yii::error('invalid property type defined in struct for: ' . $name, __METHOD__);
+        if (!isset($options[static::KEY_PROPERTY_TYPE])) {
+            $options[static::KEY_PROPERTY_TYPE] = static::PROPERTY_TYPE_ATTRIBUTE;
+
+            return;
+        }
+        if (is_string($options[static::KEY_PROPERTY_TYPE])
+            && in_array($options[static::KEY_PROPERTY_TYPE], static::validPropertyTypes())) {
+            return;
+        }
+        \Yii::error('invalid property type defined in struct for: ' . $name, __METHOD__);
     }
 
     /**
@@ -434,13 +442,11 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
         ];
     }
 
-
     /**
      * add property $name to the fieldSet $setName
      *
      * @param string $name
-     * @param $setName
-     * @return void
+     * @param        $setName
      */
     protected function addToFieldSet(string $name, $setName)
     {
@@ -458,7 +464,6 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      * - defaultFieldSet of this model
      * - _hiddenFieldSet defined in this model
      *
-     *
      * @param string $name
      *
      * @return string
@@ -472,6 +477,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
                 }
             }
         }
+
         return $this->defaultFieldSet ?: $this->_hiddenFieldSet;
     }
 
@@ -479,7 +485,6 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      * ensure we have a valid default input definition
      *
      * @param array|string $input
-     * @return void
      */
     protected function initDefaultInput(array|string $input)
     {
@@ -500,8 +505,6 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      * - The property name will be appended dynamically in the rule while initializing the properties from struct
      *
      * @param array|string $rules
-     *
-     * @return void
      */
     protected function initDefaultRules(array|string $rules)
     {
@@ -523,6 +526,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
         $fallback = [
             'type' => 'text',
         ];
+
         return $this->_defaultInput ?: $fallback;
     }
 
@@ -535,8 +539,9 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     {
         $fallback = [
             'trim',
-            ['string', 'skipOnEmpty' => true]
+            ['string', 'skipOnEmpty' => true],
         ];
+
         return $this->_defaultRules ?: $fallback;
     }
 
@@ -546,14 +551,11 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      *
      * TODO: check and fix so that multiple calls results in "clean" rule set (no duplicates)
      *
-     * @param string $name
-     * @param string|array|null $rules
-     *
-     * @return void
+     * @param string            $name
+     * @param null|array|string $rules
      */
     protected function ensurePropertyRules(string $name, mixed $rules = null)
     {
-
         $rules = $rules ?: $this->getDefaultRules();
         // simply use rule as validator name, e.g. 'trim'
         if (is_string($rules)) {
@@ -584,14 +586,11 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      * init the input config for given property from the input values of the property struct itself,
      * * or as fallback from getDefaultInput()
      *
-     * @param string $name
-     * @param string|array|null $input
-     *
-     * @return void
+     * @param string            $name
+     * @param null|array|string $input
      */
     protected function ensurePropertyInput(string $name, mixed $input = null)
     {
-
         $inputConfig = [
             static::KEY_INPUT_CALLBACK => null,
             static::KEY_INPUT_WIDGET => null,
@@ -605,6 +604,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
         if (is_string($input)) {
             $inputConfig[static::KEY_INPUT_TYPE] = $input;
             $this->_propertyInputs[$name] = $inputConfig;
+
             return;
         }
         // if we got an array as input config we must check what should be done...
@@ -612,13 +612,10 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
             // first, check if got subConfigs with known keys, if yes, assign them to the $inputConfig and
             // remove them from given config.
 
-
             // -> options as array?
             if (array_key_exists(static::KEY_INPUT_OPTIONS, $input)
                 && is_array($input[static::KEY_INPUT_OPTIONS])) {
-
                 $this->assignToAndUnsetFrom(static::KEY_INPUT_OPTIONS, $input, $inputConfig);
-
             }
             // -> callback for the input?
             if (array_key_exists(static::KEY_INPUT_CALLBACK, $input)
@@ -626,44 +623,36 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
                 && is_callable($input[static::KEY_INPUT_CALLBACK])
             ) {
                 $this->assignToAndUnsetFrom(static::KEY_INPUT_CALLBACK, $input, $inputConfig);
-
             }
             // -> widget class name as string?
             if (array_key_exists(static::KEY_INPUT_WIDGET, $input)
                 && is_string($input[static::KEY_INPUT_WIDGET])) {
-
                 $this->assignToAndUnsetFrom(static::KEY_INPUT_WIDGET, $input, $inputConfig);
             }
             // -> no widget but type as string?
             if (empty($inputConfig[static::KEY_INPUT_WIDGET])
                 && array_key_exists(static::KEY_INPUT_TYPE, $input)
                 && is_string($input[static::KEY_INPUT_TYPE])) {
-
                 $this->assignToAndUnsetFrom(static::KEY_INPUT_TYPE, $input, $inputConfig);
-
             }
             // -> list itemsCallback as callable? if yes, assign and init items from callable
             if (array_key_exists(static::KEY_INPUT_LIST_ITEMS_CALLBACK, $input)
                 && !empty($input[static::KEY_INPUT_LIST_ITEMS_CALLBACK])
                 && is_callable($input[static::KEY_INPUT_LIST_ITEMS_CALLBACK])) {
-
                 $this->assignToAndUnsetFrom(static::KEY_INPUT_LIST_ITEMS_CALLBACK, $input, $inputConfig);
                 $inputConfig[static::KEY_INPUT_LIST_ITEMS] = call_user_func($inputConfig[static::KEY_INPUT_LIST_ITEMS_CALLBACK]);
-
             }
             // -> no list item callback but list items as an array?
             if (empty($inputConfig[static::KEY_INPUT_LIST_ITEMS_CALLBACK])
                 && array_key_exists(static::KEY_INPUT_LIST_ITEMS, $input)
                 && is_array($input[static::KEY_INPUT_LIST_ITEMS])) {
-
                 $this->assignToAndUnsetFrom(static::KEY_INPUT_LIST_ITEMS, $input, $inputConfig);
-
             }
             // still no items but itemValues as an array that should be mapped as key->values?
             if (empty($inputConfig[static::KEY_INPUT_LIST_ITEMS])
                 && array_key_exists(static::KEY_INPUT_LIST_ITEM_VALUES, $input)
                 && is_array($input[static::KEY_INPUT_LIST_ITEM_VALUES])) {
-                $inputConfig[static::KEY_INPUT_LIST_ITEMS] = array_combine($input[static::KEY_INPUT_LIST_ITEM_VALUES],$input[static::KEY_INPUT_LIST_ITEM_VALUES]);
+                $inputConfig[static::KEY_INPUT_LIST_ITEMS] = array_combine($input[static::KEY_INPUT_LIST_ITEM_VALUES], $input[static::KEY_INPUT_LIST_ITEM_VALUES]);
                 $this->assignToAndUnsetFrom(static::KEY_INPUT_LIST_ITEM_VALUES, $input, $inputConfig);
             }
             // -> if still no callback, type or widget defined for this input, but we still have an "array"
@@ -672,15 +661,13 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
                 && empty($inputConfig[static::KEY_INPUT_WIDGET])
                 && empty($inputConfig[static::KEY_INPUT_TYPE])
                 && is_array($input)) {
-
-                    $inputConfig[static::KEY_INPUT_TYPE] = array_shift($input);
+                $inputConfig[static::KEY_INPUT_TYPE] = array_shift($input);
             }
             // -> if still no options for the input are defined, but we still have an "array"
             // we use this array as options.
             if (empty($inputConfig[static::KEY_INPUT_OPTIONS]) && is_array($input)) {
                 $inputConfig[static::KEY_INPUT_OPTIONS] = $input;
             }
-
         }
         // Yii::debug($inputConfig);
         $this->_propertyInputs[$name] = $inputConfig;
@@ -688,10 +675,8 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
 
     /**
      * @param string $key
-     * @param array $from
-     * @param array $to
-     *
-     * @return void
+     * @param array  $from
+     * @param array  $to
      */
     private function assignToAndUnsetFrom(string $key, array &$from, array &$to)
     {
@@ -707,9 +692,8 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      * - in all cases static::ensureStructProperty is called
      *
      * @param string $name
-     * @param null $value
-     * @param bool $overwrite
-     * @return void
+     * @param null   $value
+     * @param bool   $overwrite
      */
     protected function ensureProperty(string $name, $value = null, $overwrite = false)
     {
@@ -724,15 +708,13 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      * defines which values will be used in self::_toString and self::toJson()
      *
      * @param string $name
-     *
-     * @return void
      */
-    protected function ensureStructProperty(string $name) {
+    protected function ensureStructProperty(string $name)
+    {
         if (!in_array($name, $this->_structPropertyNames)) {
             $this->_structPropertyNames[] = $name;
         }
     }
-
 
     /**
      * return hints array merged from parent::attributeHints() and hint
@@ -751,8 +733,6 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      *
      * @param string $name
      * @param string $hint
-     *
-     * @return void
      */
     public function setAttributeHint(string $name, string $hint)
     {
@@ -766,6 +746,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      * @param ActiveForm $form
      *
      * @return string
+     *
      * @throws \Exception
      */
     public function formFields(ActiveForm $form)
@@ -782,7 +763,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
         foreach ($properties as $property => $value) {
             if (is_string($property)) {
                 // if property is an object itself, get formFields from the object
-                if(array_key_exists($property, $this->_objectProperties)) {
+                if (array_key_exists($property, $this->_objectProperties)) {
                     $fieldsets[$property][] = $this->_objectProperties[$property]->formFields($form);
                 } else {
                     // else, get the input from the property
@@ -803,19 +784,20 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
                 $out[] = Html::endTag('fieldset');
             }
         }
+
         return implode(PHP_EOL, $out);
     }
 
     /**
      * @param ActiveForm $form
-     * @param string $property
+     * @param string     $property
      *
-     * @return \yii\widgets\ActiveField
+     * @return ActiveField
+     *
      * @throws \Exception
      */
     protected function getActiveFieldForProperty(ActiveForm $form, string $property)
     {
-
         // get the ActiveField instance for this property in this form
         $activeField = $form->field($this, $property);
 
@@ -844,8 +826,8 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
 
             // check if we have a valid ActiveField methodName as type, if yes we will call this method
             if (is_string($inputConfig[static::KEY_INPUT_TYPE]) && $activeField->hasMethod(
-                    $inputConfig[static::KEY_INPUT_TYPE]
-                )) {
+                $inputConfig[static::KEY_INPUT_TYPE]
+            )) {
                 $inputMethodName = $inputConfig[static::KEY_INPUT_TYPE];
                 // if we get items, it "seems" that we should set items as first param as for dropDownList(), checkboxList(),....
                 if (!empty($inputConfig[static::KEY_INPUT_LIST_ITEMS])) {
@@ -853,11 +835,12 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
                         $inputConfig[static::KEY_INPUT_LIST_ITEMS],
                         $inputConfig[static::KEY_INPUT_OPTIONS]
                     );
-                } else {
-                    // without items, just call the method with given options
-                    return $activeField->{$inputMethodName}($inputConfig[static::KEY_INPUT_OPTIONS]);
                 }
+
+                // without items, just call the method with given options
+                return $activeField->{$inputMethodName}($inputConfig[static::KEY_INPUT_OPTIONS]);
             }
+
             // otherwise, initialize a "normal" ActiveField input with the given type as option.
             return $activeField->input(
                 $inputConfig[static::KEY_INPUT_TYPE],
@@ -873,6 +856,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      * get object properties as json from Serializer
      *
      * @return string
+     *
      * @throws \JsonException
      */
     public function toJson()
@@ -889,11 +873,10 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
     }
 
     /**
-     *
      * get the properties defined in struct as array for jsonSerializer like e.g. json_encode
      *
      * implementation of the JsonSerializable interface
-     * @inheritDoc
+     * {@inheritDoc}
      */
     public function jsonSerialize(): mixed
     {
@@ -902,6 +885,7 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
             $properties = $this->getAttributes($this->_structPropertyNames);
         }
         ksort($properties);
+
         return $properties ?: [];
     }
 
@@ -912,8 +896,8 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      *
      * @return bool
      */
-    protected static function jsonValidate($json, $depth = 512, $flags = 0) {
-
+    protected static function jsonValidate($json, $depth = 512, $flags = 0)
+    {
         if (!is_string($json)) {
             return false;
         }
@@ -921,9 +905,11 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
         if (function_exists('json_validate')) {
             return json_validate($json);
         }
+
         // ... else fallback for php < 8.3
         try {
             json_decode($json, false, $depth, $flags | JSON_THROW_ON_ERROR);
+
             return true;
         } catch (\JsonException $e) {
             return false;
@@ -934,22 +920,25 @@ class DynamicFormModel extends DynamicModel implements JsonSerializable, Dynamic
      * create a validation model of type self::structValidationModelClass with given struct
      * if validation has errors, add these to this->structErrors
      *
-     * @param array|string|null $struct
+     * @param null|array|string $struct
+     *
      * @return bool
+     *
      * @throws InvalidConfigException
      */
-    public function validateStruct(array|string $struct = null)
+    public function validateStruct(array|string|null $struct = null)
     {
         $struct = $struct ?: $this->getStruct();
-        $validationModel = Yii::createObject($this->structValidationModelClass, [$struct]);
-        if (! $validationModel->validate()) {
+        $validationModel = \Yii::createObject($this->structValidationModelClass, [$struct]);
+        if (!$validationModel->validate()) {
             $this->_structErrors = $validationModel->getErrors();
         }
+
         return empty($this->_structErrors);
     }
 
     /**
-     * @return array|null
+     * @return null|array
      */
     public function getStructErrors()
     {
