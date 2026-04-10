@@ -57,9 +57,6 @@ DynamicFormModel instance.
 As child objects are full-featured DynamicFormModel instances, they can also have properties of `type` `object`,
 which will result in further child objects, which also can have objects, which....
 
-As child objects are full-featured DynamicFormModel instances, they can also have properties of `type` `object`,
-which will result in other child objects, which also can have objects, which....
-
 The default input and rules definition from the "parent" level of the given struct are inherited to the child objects, 
 but can of course also be overridden at any level.
 
