@@ -100,12 +100,6 @@ class DynamicFormModelStruct extends DynamicModel
         if (empty($attributeValue)) {
             return true;
         }
-        // if only one string, this is a property name and must be a valid php var name
-        if (is_string($attributeValue)) {
-            if ($this->validateVarname($attributeValue, $attribute)) {
-                return true;
-            }
-        }
 
         if (is_array($attributeValue)) {
             foreach ($attributeValue as $key => $value) {
@@ -180,7 +174,7 @@ class DynamicFormModelStruct extends DynamicModel
             return;
         }
 
-        $this->addError($attribute, 'type of ' . $attribute . ' must be: null, string or array');
+        $this->addError($attribute, 'type of ' . $attribute . ' must be: null or array');
     }
 
     /**

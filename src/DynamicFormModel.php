@@ -275,7 +275,7 @@ class DynamicFormModel extends DynamicModel implements \JsonSerializable, Dynami
         if (!empty($this->struct[static::KEY_FIELD_SET]) && is_string($this->struct[static::KEY_FIELD_SET])) {
             $this->defaultFieldSet = $this->struct[static::KEY_FIELD_SET];
         }
-        if (isset($this->struct[static::KEY_PROPERTIES])) {
+        if (isset($this->struct[static::KEY_PROPERTIES]) && is_array($this->struct[static::KEY_PROPERTIES])) {
             $this->initProperties($this->struct[static::KEY_PROPERTIES]);
         } else {
             // should constructor attributes used as fallback?
