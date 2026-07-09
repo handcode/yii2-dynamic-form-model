@@ -1,6 +1,6 @@
 # yii2 DynamicFormModel 
 
-DynamicFormModel implements a yii2 dynamicModel that is highly configurable with a config struct and provide methods to 
+`DynamicFormModel` implements a yii2 dynamicModel that is highly configurable with a config struct and provide methods to 
 get attributes, the activeForm fields and input validation defined in the struct.
 
 As the input (the struct and the attribute values) and the output (attribute values after validation) can be json,
@@ -97,8 +97,8 @@ The struct is an array (or a json string that can be encoded to an array) with t
      property when `DynamicFormModel::formFields()` is called
   - `fieldSet`: when defined the input for this property will be rendered within a filedSet Tag with given name
      as set-legend.
-  For the defined keys within the struct array explained above
-  it is recommended to use the provided class constants.
+
+For the defined keys within the struct array explained above it is recommended to use the provided class constants.
 
 For a more detailed definition of the struct schema see: [./docs/struct-schema](./docs/struct-schema.md)
 
@@ -114,20 +114,38 @@ and their input configs.
 
 `self::formFields($form)`
 
+### grouping formFields
+
+- formFields can be grouped with the `fieldSet` option.
+- properties without `fieldSet` option, are added without fieldset or . if defined - to the `fieldSet` defined at root level.
+- to define nested groups of form elements, use nested object properties. see _nested struct example_ in the examples below.
+
 ## getting the values
 
-To be able to persist the state of this model it implements the `JsonSerializable` interface
-and therefor can be stored as json simply be using `json_encode()` of with the wrapper method:
+### as Array
 
-`self::toJson()`
+As `DynamicFormModel` is an `\yii\base\Model` which implements the `\yii\base\Arrayable` 
+interface the values can be accessed as array with the `toArray()` Method.
+
+`$model->toArray()`
+
+### as JSON
+
+To be able to persist the values of this model it implements the `JsonSerializable` interface
+and therefor can be stored as json simply be using 
+
+`json_encode($model)` 
+
+or with the wrapper method:
+
+`$model->toJson()`
 
 ### rules config:
-
 
 Rules Config can be done
 - on the top level of the struct, which will than be the default for all properties which does not
   provide own rules config.
-- as subarray of an property config in the struct
+- as subarray of a property config in the struct
 
 #### Format:
 - The given rules can be an array of rule arrays or a string which is simply

@@ -731,6 +731,15 @@ class DynamicFormModel extends DynamicModel implements \JsonSerializable, Dynami
         }
     }
 
+    public function getAttributes($names = null, $except = [])
+    {
+        // if properties are set via self::setStruct() only the defined properties are used
+        if (!empty($this->_structPropertyNames) && !empty(parent::getAttributes())) {
+            return parent::getAttributes($this->_structPropertyNames);
+        }
+        return parent::getAttributes($names, $except);
+    }
+
     /**
      * return hints array merged from parent::attributeHints() and hint
      * defined in dynamicModel struct
@@ -767,17 +776,14 @@ class DynamicFormModel extends DynamicModel implements \JsonSerializable, Dynami
     public function formFields(ActiveForm $form)
     {
         $inputs = [];
-        // init fallback: use all attributes of the dynamicModel
+
         $properties = $this->getAttributes();
-        // if properties are set via self::setStruct() only the defined properties are used
-        if (!empty($this->_structPropertyNames) && !empty($this->getAttributes())) {
-            $properties = $this->getAttributes($this->_structPropertyNames);
-        }
+
         // init default fieldset
         $fieldsets = [];
         foreach ($properties as $property => $value) {
             if (is_string($property)) {
-                // if property is an object itself, get formFields from the object
+                // if property is an object itself, get formFields from the object and add them to a fieldset with the property name
                 if (array_key_exists($property, $this->_objectProperties)) {
                     $fieldsets[$property][] = $this->_objectProperties[$property]->formFields($form);
                 } else {
@@ -895,10 +901,7 @@ class DynamicFormModel extends DynamicModel implements \JsonSerializable, Dynami
      */
     public function jsonSerialize(): mixed
     {
-        $properties = [];
-        if (!empty($this->_structPropertyNames) && !empty($this->getAttributes())) {
-            $properties = $this->getAttributes($this->_structPropertyNames);
-        }
+        $properties = $this->getAttributes();
         ksort($properties);
 
         return $properties ?: [];
