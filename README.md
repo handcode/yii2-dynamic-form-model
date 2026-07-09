@@ -60,6 +60,10 @@ which will result in further child objects, which also can have objects, which..
 The default input and rules definition from the "parent" level of the given struct are inherited to the child objects, 
 but can of course also be overridden at any level.
 
+To validate objects recursively a validation rule with the property name of the child object is added to its parent. 
+The Validator in the rule is set to the configured `DynamicFormModel::$objectPropertyValidationClass`. 
+Default implementation of such a validator is [ObjectPropertyValidator](./src/ObjectPropertyValidator.php)
+
 In order to preserve the nested structure of properties in html forms, the FormNames of the subobjects 
 are automatically set accordingly.
 

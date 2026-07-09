@@ -57,6 +57,15 @@ class DynamicFormModel extends DynamicModel implements \JsonSerializable, Dynami
     public $structValidationModelClass = DynamicFormModelStruct::class;
 
     /**
+     * class that should be used as object property validator to validate the
+     * child object(s).
+     * Must be of typ yii\validators\Validator
+     *
+     * @var string
+     */
+    public $objectPropertyValidationClass = ObjectPropertyValidator::class;
+
+    /**
      * id is a counter to store the number of instances of this class
      * if no fromName is given via config struct,
      * this counter will be appended to the parent::formName()
@@ -355,8 +364,6 @@ class DynamicFormModel extends DynamicModel implements \JsonSerializable, Dynami
                 $options[$inheritKey] = $this->struct[$inheritKey];
             }
         }
-        // ensure property exists in this model
-        $this->ensureProperty($name);
 
         // init childModel with $this->$name values as constructor values
         // to set the attribute => value pairs in child object
@@ -374,7 +381,15 @@ class DynamicFormModel extends DynamicModel implements \JsonSerializable, Dynami
         } else {
             \Yii::error($childModel->getStructErrors());
             unset($childModel);
+            return false;
         }
+
+        // ensure property exists in this model
+        $this->ensureProperty($name, $childModel, true);
+
+        // add validation rule for the child
+        $this->addRule($name, $this->objectPropertyValidationClass);
+
     }
 
     /**
