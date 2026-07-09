@@ -74,7 +74,7 @@ See the [`nested struct example`](#nested-struct-example) below.
 
 ## config struct
 
-The struct is an array (or a json string that can be encoded to an array) with these keys:
+The struct is an array (or a JSON string that can be encoded to an array) with these keys:
 
 - `formName` (string): defines the Model scope via @see Model::formName()
 - `rules` (array|string): the (default)rules used for validating input values
@@ -115,7 +115,8 @@ and their input configs.
 
 `self::formFields($form)`
 
-Q: Why only form fields and not a full ActiveForm?
+Q: Why only form fields and not a full ActiveForm? 
+
 A: Out of scope.
 
 The purpose of this class is to dynamically generate properties, their validation rules, and the corresponding form fields. 
@@ -126,8 +127,8 @@ such as for a content model with fixed meta attributes but dynamic content.
 ### grouping formFields
 
 - formFields can be grouped with the `fieldSet` option.
-- properties without `fieldSet` option, are added without fieldset or . if defined - to the `fieldSet` defined at root level.
-- to define nested groups of form elements, use nested object properties. see _nested struct example_ in the examples below.
+- properties without `fieldSet` option, are added without fieldset or - if defined - to the `fieldSet` defined at root level.
+- to define nested groups of form elements, use nested object properties. see [`nested struct example`](#nested-struct-example) in the examples below.
 
 ## getting the values
 
