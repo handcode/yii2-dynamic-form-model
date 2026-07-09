@@ -1,13 +1,13 @@
 # yii2 DynamicFormModel 
 
-`DynamicFormModel` implements a yii2 dynamicModel that is highly configurable with a config struct and provide methods to 
+`DynamicFormModel` extends yii2 `DynamicModel` and is highly configurable with a config struct and provide methods to 
 get attributes, the activeForm fields and input validation defined in the struct.
 
-As the input (the struct and the attribute values) and the output (attribute values after validation) can be json,
+As the input (the struct and the attribute values) and the output (attribute values after validation) can be JSON,
 this class can be used to define dynamic ContentTypes where the struct of the type and the content values can or should be stored 
-as json in DB.
+as JSON string e.g. in a DB.
 
-As DynamicFormModel use yii2 base model functionality, activeForm fields, yii2 validation rules etc. 
+As `DynamicFormModel` use yii2 base model functionality, activeForm fields, yii2 validation rules etc. 
 you can define (nearly) all yii2 model validation and activeForm definitions that are possible.
 - default and custom validators, etc.
 - default activeFormFields, InputWidgets etc.
@@ -18,7 +18,7 @@ in the struct to define `attributes` ;-)
 
 ### hint: closures
 closures as option values are allowed in various places, but can only be used if the struct is plain PHP and NOT 
-defined/used/safed as Json, as we can not serialize closures!
+defined/used/safed as JSON, as we can not serialize closures!
 
 If you want to use callbacks in serializable structs you must define the callbacks as callable functions or (static) 
 methods in your code and then set the name as callback in the struct.
@@ -52,9 +52,9 @@ The additional config struct can be applied by calling `DynamicFormModel::setStr
 
 Beside the "simple" definition of scalar attributes like strings, integer etc., properties can be of `type` `object` 
 which allows us to define structured property sets. Each `object` property creates its own, auto-generated
-DynamicFormModel instance.
+`DynamicFormModel` instance.
 
-As child objects are full-featured DynamicFormModel instances, they can also have properties of `type` `object`,
+As child objects are full-featured `DynamicFormModel` instances, they can also have properties of `type` `object`,
 which will result in further child objects, which also can have objects, which....
 
 The default input and rules definition from the "parent" level of the given struct are inherited to the child objects, 
@@ -64,7 +64,7 @@ To validate objects recursively a validation rule with the property name of the 
 The Validator in the rule is set to the configured `DynamicFormModel::$objectPropertyValidationClass`. 
 Default implementation of such a validator is [ObjectPropertyValidator](./src/ObjectPropertyValidator.php)
 
-In order to preserve the nested structure of properties in html forms, the FormNames of the subobjects 
+In order to preserve the nested structure of properties in HTML forms, the FormNames of the subobjects 
 are automatically set accordingly.
 
 To reflect the structure also in the HTML form while rendering the formFields, 
@@ -85,10 +85,10 @@ The struct is an array (or a json string that can be encoded to an array) with t
   - array where the key is the property name and the value is an array of configOptions for the property
   - if `type` is _'object'_ a nested config struct definition is expected
 - `fieldSet`: when defined the input for all properties that have NO self fieldSet defined will be rendered within a 
-   filedSet Tag with given name as set-legend. When not defined these inputs will not be renderd in any fieldSets
+   filedSet Tag with given name as set-legend. When not defined these inputs will not be rendered in any fieldSets
 - property options can be:
   - `type`: can be 'attribute' or 'object', if 'object' the property will be instantiated 
-     as a DynamicFormModel itself, see example below.
+     as a `DynamicFormModel` itself, see [`nested struct example`](#nested-struct-example) below.
   - `label`: the label returned for this property, @see Model::getAttributeLabel()
   - `hint`: the hint returned for this property, @see Model::getAttributeHint()
   - `rules`: beside the defaultRules (see above) every property can define its own rules as subarray
@@ -98,13 +98,14 @@ The struct is an array (or a json string that can be encoded to an array) with t
   - `fieldSet`: when defined the input for this property will be rendered within a filedSet Tag with given name
      as set-legend.
 
-For the defined keys within the struct array explained above it is recommended to use the provided class constants.
+For the defined keys within the struct array explained above it is recommended to use the provided class constants. 
+The constants are defined in the [DynamicFormModelInterface](./src/DynamicFormModelInterface.php)
 
 For a more detailed definition of the struct schema see: [./docs/struct-schema](./docs/struct-schema.md)
 
 or read the code ;-) [DynamicFormModel](./src/DynamicFormModel.php)
 
-## formFields for the model
+## formFields for the model properties
 
 Beside the definition of properties and rules, the model provide a Method to get
 the ActiveFormFields for this model which can be displayed within an ActiveForm
@@ -113,6 +114,14 @@ This method will return form-fields for the given ActiveForm according to the dy
 and their input configs.
 
 `self::formFields($form)`
+
+Q: Why only form fields and not a full ActiveForm?
+A: Out of scope.
+
+The purpose of this class is to dynamically generate properties, their validation rules, and the corresponding form fields. 
+However, it does not determine what should happen to the data—whether the form fields are “only” part of a more complex ActiveForm with other models, 
+or perhaps just the more complex data structure of an attribute from a completely different model class, 
+such as for a content model with fixed meta attributes but dynamic content.
 
 ### grouping formFields
 
@@ -373,7 +382,7 @@ The generated HTML FormFields will look like:
 
 ### nested struct example
 
-Json struct definition with object properties to group the attributes
+JSON struct definition with object properties to group the attributes
 ```json
 {
   "properties": {
@@ -485,10 +494,10 @@ The submitted form data will look like:
 ### struct validation
 
 To validate the struct schema of a `DynamicFormModel` instance use the `validateStruct()` method.
-If not valid, struct errors can be accessed withc the `getStructErrors()` method.
+If not valid, struct errors can be accessed with the `getStructErrors()` method.
 
 If you want to validate a given struct, without or before initializing a `DynamicFormModel`, 
-you can use the [DynamicFormModelStruct](./src/DynamicFormModelStruct.php) which itself is a DynamicModel with "funny" validation methods 
+you can use the [DynamicFormModelStruct](./src/DynamicFormModelStruct.php) which itself is a `DynamicModel` with "funny" validation methods 
 to ensure the given struct is valid for [DynamicFormModel](./src/DynamicFormModel.php).
 
 Here is an example of an inline validation method for a `json_struct` attribute of an ActiveRecord which should be saved in a db:
