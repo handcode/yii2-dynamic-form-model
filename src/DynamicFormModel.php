@@ -381,6 +381,7 @@ class DynamicFormModel extends DynamicModel implements \JsonSerializable, Dynami
         } else {
             \Yii::error($childModel->getStructErrors());
             unset($childModel);
+
             return false;
         }
 
@@ -389,7 +390,6 @@ class DynamicFormModel extends DynamicModel implements \JsonSerializable, Dynami
 
         // add validation rule for the child
         $this->addRule($name, $this->objectPropertyValidationClass);
-
     }
 
     /**
@@ -737,6 +737,7 @@ class DynamicFormModel extends DynamicModel implements \JsonSerializable, Dynami
         if (!empty($this->_structPropertyNames) && !empty(parent::getAttributes())) {
             return parent::getAttributes($this->_structPropertyNames);
         }
+
         return parent::getAttributes($names, $except);
     }
 

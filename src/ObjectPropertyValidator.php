@@ -1,6 +1,8 @@
 <?php
+
 /**
  * @author: Jens Giessmann <jg@handcode.de>
+ *
  * @copyright: 2026 - NOW(), Jens Giessmann
  *
  * For the full copyright and license information, please view the LICENSE
@@ -19,11 +21,11 @@ class ObjectPropertyValidator extends Validator
 {
     public function validateAttribute($model, $attribute)
     {
-        /** @var $model Model */
-        if (isset($model->$attribute) && $model->$attribute instanceof DynamicFormModel) {
-            if (!$model->$attribute->validate()) {
+        /** @var Model $model */
+        if (isset($model->{$attribute}) && $model->{$attribute} instanceof DynamicFormModel) {
+            if (!$model->{$attribute}->validate()) {
                 $this->addError($model, $attribute, 'The object property [{attributeName}] has errors.', ['attributeName' => $attribute]);
-                foreach ($model->$attribute->getErrors() as $key => $errors) {
+                foreach ($model->{$attribute}->getErrors() as $key => $errors) {
                     if (is_string($errors)) {
                         $this->addError($model, $attribute, implode(' :: ', [$key, $errors]));
                     }
