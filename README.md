@@ -494,12 +494,52 @@ The submitted form data will look like:
 
 ### struct validation
 
+To validate a given struct the package provide a validation class [DynamicFormModelStruct](./src/DynamicFormModelStruct.php) 
+which itself is a `DynamicModel` with "funny" validation methods
+to ensure the given struct is valid for [DynamicFormModel](./src/DynamicFormModel.php)
+
+To be able to ensure the struct is serializable as JSON, `DynamicFormModelStruct` does not allow closures per default.
+If you want to allow closures, set `DynamicFormModelStruct::$allowClosures` to `true`.
+
+### instance struct validation
+
 To validate the struct schema of a `DynamicFormModel` instance use the `validateStruct()` method.
-If not valid, struct errors can be accessed with the `getStructErrors()` method.
+
+`DynamicFormModel::validateStruct()` will use [DynamicFormModelStruct](./src/DynamicFormModelStruct.php) to validate the struct.
+
+If one would use another validation class, the classname can be set via `DynamicFormModel::$structValidationModelClass`;
+
+prototype of the method is:
+```php
+validateStruct(array|string|null $struct = null, bool $allowClosures = false): bool
+```
+
+if `$struct = null`, the struct of the `DynamicModel` instance (the value returned from `DynamicFormModel::getStruct()`) is validated.
+
+If struct is not valid, errors can be accessed with the `DynamicFormModel::getStructErrors()` method.
+
+If closures are allowed in struct (PHP struct), the `$allowClosures` param for `validateStruct()` must be set to true.
+
+Examples:
+```php
+# validate instance struct
+$dynModel->validateStruct();
+
+# validate the instance struct and allow closures
+$dynModel->validateStruct(null, true);
+
+# validate a php array struct (and allow closures) before you'll set it to the instance 
+if ($dynModel->validateStruct($structArray, true)) {
+    $dynModel->setStruct($structArray);
+} else {
+    Yii::error($dynModel->getStructErrors());
+}
+```
+
+### standalone struct validation
 
 If you want to validate a given struct, without or before initializing a `DynamicFormModel`, 
-you can use the [DynamicFormModelStruct](./src/DynamicFormModelStruct.php) which itself is a `DynamicModel` with "funny" validation methods 
-to ensure the given struct is valid for [DynamicFormModel](./src/DynamicFormModel.php).
+you can use the [DynamicFormModelStruct](./src/DynamicFormModelStruct.php) directly and provide the struct as first constructor param.
 
 Here is an example of an inline validation method for a `json_struct` attribute of an ActiveRecord which should be saved in a db:
 

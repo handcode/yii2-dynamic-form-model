@@ -19,13 +19,16 @@ use yii\helpers\Json;
 class DynamicFormModelStruct extends DynamicModel
 {
     /**
-     * should be false if struct must json serializable as we can not "convert" closures in jsonString
+     * should be false (default) if struct must be serializable as JSON
+     * as we can not "convert" closures in jsonString
      *
      * @var bool
      */
     public $allowClosures = false;
 
     /**
+     * if false (default) only "known" property options are allowed
+     *
      * if true the validation only checks "known" property options
      * and ignore all "unknown"
      *

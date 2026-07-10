@@ -939,20 +939,24 @@ class DynamicFormModel extends DynamicModel implements \JsonSerializable, Dynami
      * create a validation model of type self::structValidationModelClass with given struct
      * if validation has errors, add these to this->structErrors
      *
-     * @param null|array|string $struct
      *
+     *
+     * @param null|array|string $struct
+     * @param bool $allowClosures
      * @return bool
      *
      * @throws InvalidConfigException
      */
-    public function validateStruct(array|string|null $struct = null)
+    public function validateStruct(array|string|null $struct = null, bool $allowClosures = false)
     {
-        $struct = $struct ?: $this->getStruct();
+        $struct = $struct ?? $this->getStruct();
         $validationModel = \Yii::createObject($this->structValidationModelClass, [$struct]);
+        $validationModel->dynamicFormModelClass = static::class;
+        $validationModel->allowClosures = $allowClosures;
         if (!$validationModel->validate()) {
             $this->_structErrors = $validationModel->getErrors();
         }
-
+        unset($validationModel);
         return empty($this->_structErrors);
     }
 
